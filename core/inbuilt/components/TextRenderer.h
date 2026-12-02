@@ -73,6 +73,10 @@ public:
         const glm::vec3& color = glm::vec3(1.0f)
     ) const
     {
+        if (!positionVBO.IsValid())
+        {
+            InitializeBuffers();
+        }
         if (!vao.IsValid() || !positionVBO.IsValid() || !font || !font->IsValid() || text.empty())
             return;
 
@@ -137,8 +141,8 @@ public:
     }
 
 private:
-    VAO vao;
-    VBO positionVBO;
+    mutable VAO vao;
+    mutable VBO positionVBO;
     VBO normalVBO;
     VBO colorVBO;
     VBO uvVBO;
@@ -152,7 +156,7 @@ private:
         vao.Delete();
     }
 
-    void InitializeBuffers()
+    void InitializeBuffers() const
     {
         if (!vao.IsValid()) vao.Create();
         if (!vao.IsValid()) return;

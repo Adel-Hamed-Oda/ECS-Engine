@@ -151,6 +151,7 @@ private:
             glDepthMask(depthMask);
             if (depthEnabled) glEnable(GL_DEPTH_TEST);
             else glDisable(GL_DEPTH_TEST);
+            screenspace2DStateSet = false;
         }
     }
 };

@@ -71,16 +71,20 @@ public:
         const glm::vec4& tint = glm::vec4(1.0f)
     ) const
     {
+        if (!vbo.IsValid())
+        {
+            InitializeBuffers();
+        }
         if (!vao.IsValid() || !vbo.IsValid())
+            return;
+
+        if (transform2D && (transform2D->scale.x <= 0.0f || transform2D->scale.y <= 0.0f))
             return;
 
         ImageMaterial* mat = material.get();
         if (mat)
         {
-            if (texture && texture->IsValid())
-            {
-                mat->texture = texture;
-            }
+            mat->texture = (texture && texture->IsValid()) ? texture : nullptr;
             mat->color = color * tint;
             mat->ApplyMaterial(transform2D, viewProj);
         }
@@ -96,8 +100,8 @@ public:
     }
 
 private:
-    VAO vao;
-    VBO vbo;
+    mutable VAO vao;
+    mutable VBO vbo;
 
     void Cleanup()
     {
@@ -105,7 +109,7 @@ private:
         vao.Delete();
     }
 
-    void InitializeBuffers()
+    void InitializeBuffers() const
     {
         if (!vao.IsValid()) vao.Create();
         if (!vao.IsValid()) return;

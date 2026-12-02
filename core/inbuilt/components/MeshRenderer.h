@@ -74,7 +74,11 @@ public:
         const std::vector<Light*>& lights
     ) const
     {
-        if (!vao.IsValid()) return;
+        if (!posVBO.IsValid() && CheckMeshValidity())
+        {
+            InitializeBuffers();
+        }
+        if (!vao.IsValid() || !posVBO.IsValid()) return;
 
         if (material)
         {
@@ -94,17 +98,17 @@ public:
     }
 
 private:
-    VAO vao;
-    VBO posVBO;
-    EBO triangleEBO;
-    VBO normalVBO;
-    VBO colorVBO;
-    VBO uvVBO;
-    VBO tangentVBO;
+    mutable VAO vao;
+    mutable VBO posVBO;
+    mutable EBO triangleEBO;
+    mutable VBO normalVBO;
+    mutable VBO colorVBO;
+    mutable VBO uvVBO;
+    mutable VBO tangentVBO;
 
-    size_t indicesCount = 0;
+    mutable size_t indicesCount = 0;
 
-    void InitializeBuffers()
+    void InitializeBuffers() const
     {
         if (!CheckMeshValidity())
         {
@@ -141,7 +145,7 @@ private:
         EBO::Unbind();
     }
 
-    void CleanupBuffers()
+    void CleanupBuffers() const
     {
         triangleEBO.Delete();
         normalVBO.Delete();
