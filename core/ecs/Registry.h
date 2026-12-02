@@ -123,7 +123,9 @@ public:
 
     template <typename T>
     bool HasComponent(Entity e) const {
-        return signatures[GetEntityIndex(e)].test(GetComponentTypeID<T>());
+        if (!IsAlive(e)) return false;
+        uint32_t index = GetEntityIndex(e);
+        return index < signatures.size() && signatures[index].test(GetComponentTypeID<T>());
     }
 
     template <typename T>

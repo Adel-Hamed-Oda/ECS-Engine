@@ -62,10 +62,10 @@ public:
 
         Registry& registry = scene->GetRegistry();
 
-        const Camera& cam = registry.HasComponent<Camera>(cameraEntity)
+        const Camera cam = (cameraEntity != NULL_ENTITY && registry.HasComponent<Camera>(cameraEntity))
             ? registry.GetComponent<Camera>(cameraEntity)
             : Camera();
-        const Transform& camTransform = registry.HasComponent<Transform>(cameraEntity)
+        const Transform camTransform = (cameraEntity != NULL_ENTITY && registry.HasComponent<Transform>(cameraEntity))
             ? registry.GetComponent<Transform>(cameraEntity)
             : Transform();
         const glm::mat4 viewProj = cam.GetViewProjMatrix(&camTransform, aspectRatio);
