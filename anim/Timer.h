@@ -32,15 +32,15 @@ public:
         );
     }
 
-    const float GetElapsedTime() const
+    float GetElapsedTime() const
     {
         return elapsedTime;
     }
-    const float GetProgress() const
+    float GetProgress() const
     {
         return std::clamp(elapsedTime / duration, 0.0f, 1.0f);
     }
-    const float GetDuration() const
+    float GetDuration() const
     {
         return duration;
     }

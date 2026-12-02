@@ -38,7 +38,7 @@ public:
     void Update();
 
     const std::string& GetName() const;
-    const SceneState GetState() const;
+    SceneState GetState() const;
     glm::ivec2 GetViewportSize(glm::ivec2 fallback = glm::ivec2(0, 0)) const;
     Registry& GetRegistry();
 

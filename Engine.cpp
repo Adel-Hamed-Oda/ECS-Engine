@@ -157,12 +157,12 @@ void Engine::RenderWindows() {
 }
 
 void Engine::MainLoop() {
-    double lastFrameTime = glfwGetTime();
+    float lastFrameTime = static_cast<float>(glfwGetTime());
 
     while (active) {
-        double currentFrameTime = glfwGetTime();
+        float currentFrameTime = static_cast<float>(glfwGetTime());
         Time::Update(&lastFrameTime, currentFrameTime);
-        deltaTime = static_cast<float>(Time::deltaTime);
+        deltaTime = Time::deltaTime;
 
         glfwPollEvents();
 

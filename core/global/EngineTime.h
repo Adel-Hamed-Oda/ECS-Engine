@@ -10,27 +10,27 @@ class Time
 
 private:
     inline static int _frames = 0;
-    inline static double _time = 0.0f;
-    inline static double _deltaTime = 0.0f;
-    inline static double _FPS = 0.0f;
-    inline static double _immediateFPS = 0.0f;
+    inline static float _time = 0.0f;
+    inline static float _deltaTime = 0.0f;
+    inline static float _FPS = 0.0f;
+    inline static float _immediateFPS = 0.0f;
 
 public:
     // Read-only access for users to query time information
     inline static const int& frames = _frames;
-    inline static const double& time = _time;
-    inline static const double& deltaTime = _deltaTime;
-    inline static const double& FPS = _FPS;
-    inline static const double& immediateFPS = _immediateFPS;
+    inline static const float& time = _time;
+    inline static const float& deltaTime = _deltaTime;
+    inline static const float& FPS = _FPS;
+    inline static const float& immediateFPS = _immediateFPS;
 
-    inline static double timeScale = 1.0f;
+    inline static float timeScale = 1.0f;
 
 private:
     // Only Engine is allowed to call Update
-    static void Update(double* lastFrameTime, double currentTime)
+    static void Update(float* lastFrameTime, float currentTime)
     {
-        const double currentFrameTime = static_cast<double>(currentTime);
-        const double unscaledDelta = (currentFrameTime > *lastFrameTime)
+        const float currentFrameTime = currentTime;
+        const float unscaledDelta = (currentFrameTime > *lastFrameTime)
             ? (currentFrameTime - *lastFrameTime)
             : 0.0f;
         _frames++;
@@ -42,8 +42,8 @@ private:
         else
             _immediateFPS = 0.0f;
 
-        static std::vector<double> deltaBuffer;
-        static double deltaSum = 0.0f;
+        static std::vector<float> deltaBuffer;
+        static float deltaSum = 0.0f;
         if (deltaBuffer.size() > 600)
         {
             deltaSum -= deltaBuffer.front();
@@ -53,6 +53,6 @@ private:
         deltaSum += unscaledDelta;
 
         if (_frames % 60 == 0 && deltaSum > 0.0f)
-            _FPS = (static_cast<double>(deltaBuffer.size()) / deltaSum);
+            _FPS = (static_cast<float>(deltaBuffer.size()) / deltaSum);
     }
 };

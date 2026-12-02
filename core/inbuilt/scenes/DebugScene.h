@@ -52,7 +52,7 @@ struct DebugSceneData {
 
 inline std::string FormatDebugFloat(float val, int precision) {
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%.*f", precision, static_cast<double>(val));
+    std::snprintf(buf, sizeof(buf), "%.*f", precision, val);
     return std::string(buf);
 }
 
@@ -118,7 +118,7 @@ inline Scene* CreateDebugScene(const std::string& name = "DebugScene") {
                 }
             }
 
-            float dt = static_cast<float>(Time::deltaTime);
+            float dt = Time::deltaTime;
             float currentMs = dt * 1000.0f;
 
             if (d.history.empty()) {

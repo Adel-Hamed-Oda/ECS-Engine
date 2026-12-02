@@ -69,7 +69,7 @@ void Scene::Update() {
 const std::string& Scene::GetName() const {
     return name;
 }
-const SceneState Scene::GetState() const {
+SceneState Scene::GetState() const {
     return state;
 }
 

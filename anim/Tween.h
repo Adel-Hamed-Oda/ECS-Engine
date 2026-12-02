@@ -64,7 +64,7 @@ private:
     {
         if constexpr (std::is_arithmetic_v<T>)
         {
-            using Real = std::conditional_t<std::is_floating_point_v<T>, T, double>;
+            using Real = std::conditional_t<std::is_floating_point_v<T>, T, float>;
 
             Real ra = static_cast<Real>(a);
             Real rb = static_cast<Real>(b);
@@ -82,7 +82,7 @@ private:
         else
         {
             using Scalar = typename T::value_type;
-            using Real = std::conditional_t<std::is_floating_point_v<Scalar>, Scalar, double>;
+            using Real = std::conditional_t<std::is_floating_point_v<Scalar>, Scalar, float>;
             using RealVec = glm::vec<T::length(), Real, glm::defaultp>;
 
             RealVec ra(a);
