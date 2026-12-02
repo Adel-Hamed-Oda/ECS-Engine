@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Config.h"
+
 #include "core/window/Window.h"
 #include "core/scenes/Scene.h"
 #include "core/global/EngineTime.h"
@@ -15,7 +17,6 @@
 #include "core/inbuilt/components/MeshRenderer.h"
 #include "core/inbuilt/components/TextRenderer.h"
 #include "core/inbuilt/components/ImageRenderer.h"
-#include "core/inbuilt/scenes/DebugScene.h"
 
 #include "core/rendering/material/Material.h"
 #include "core/rendering/material/WorldspaceMaterial.h"
@@ -31,7 +32,6 @@
 #include "core/rendering/texture/Texture.h"
 #include "core/rendering/font/Font.h"
 #include "core/rendering/shader/Shader.h"
-#include "core/FallBacks.h"
 #include "core/rendering/Renderer.h"
 #include "core/asset_management/ModelLoader/ModelLoader.h"
 

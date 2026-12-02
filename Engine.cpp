@@ -33,8 +33,6 @@ void Engine::init() {
     Renderer::SetupRendering();
 
     active = true;
-
-    InbuiltScenes::CreateDebugScene("DebugScene");
 }
 
 void Engine::run() {
@@ -137,8 +135,8 @@ void Engine::RenderWindows() {
         win->MakeContextCurrent();
         win->Render();
 
-        // Pace the frame on the first presented window so N windows don't divide FPS by N
-        glfwSwapInterval(vsyncAppliedThisFrame ? 0 : 1);
+        // Pace the frame on the first presented window when VSYNC is enabled so N windows don't divide FPS by N
+        glfwSwapInterval((Config::VSYNC && !vsyncAppliedThisFrame) ? 1 : 0);
         vsyncAppliedThisFrame = true;
 
         win->SwapBuffers();

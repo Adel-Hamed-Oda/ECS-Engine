@@ -60,7 +60,7 @@ Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, Window* 
         AllWindows.push_back(this);
 
         glfwMakeContextCurrent(m_window);
-        glfwSwapInterval(1);
+        glfwSwapInterval(Config::VSYNC ? 1 : 0);
         gladLoadGL((GLADloadfunc)glfwGetProcAddress);
         Renderer::SetupRendering();
         if (glad_glClearColor) {
@@ -69,7 +69,11 @@ Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, Window* 
         glfwSetFramebufferSizeCallback(m_window, framebuffer_size_callback);
 
         if (isDebug) {
-            SetScene(InbuiltScenes::CreateDebugScene("DebugScene"));
+            Scene* debugScene = InbuiltScenes::CreateDebugScene("DebugScene");
+            SetScene(debugScene);
+            if (debugScene && debugScene->GetState() == SceneState::Unloaded) {
+                debugScene->Load();
+            }
             if (previousPrimary && previousPrimary != this && previousPrimary->IsOpen()) {
                 previousPrimary->MakeContextCurrent();
             }
@@ -186,7 +190,7 @@ void Window::SetAsPrimaryWindow() {
     }
     if (m_window) {
         glfwMakeContextCurrent(m_window);
-        glfwSwapInterval(1);
+        glfwSwapInterval(Config::VSYNC ? 1 : 0);
     }
 }
 
