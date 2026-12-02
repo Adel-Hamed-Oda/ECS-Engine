@@ -73,6 +73,18 @@ const SceneState Scene::GetState() const {
     return state;
 }
 
+glm::ivec2 Scene::GetViewportSize(glm::ivec2 fallback) const {
+    for (Window* win : Window::GetAllWindows()) {
+        if (win && win->IsOpen() && win->GetScene() == this) {
+            glm::ivec2 fb = win->GetFramebufferSize();
+            if (fb.x > 0 && fb.y > 0) {
+                return fb;
+            }
+        }
+    }
+    return fallback;
+}
+
 Registry& Scene::GetRegistry() {
     return registry;
 }

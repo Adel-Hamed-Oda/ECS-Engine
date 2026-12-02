@@ -4,6 +4,7 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include <glm/glm.hpp>
 
 #include "core/ecs/Registry.h"
 #include "core/ecs/Component.h"
@@ -38,6 +39,7 @@ public:
 
     const std::string& GetName() const;
     const SceneState GetState() const;
+    glm::ivec2 GetViewportSize(glm::ivec2 fallback = glm::ivec2(0, 0)) const;
     Registry& GetRegistry();
 
     Entity Instantiate() { return registry.CreateEntity(); }

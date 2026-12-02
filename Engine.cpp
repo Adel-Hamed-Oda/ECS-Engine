@@ -33,6 +33,8 @@ void Engine::init() {
     Renderer::SetupRendering();
 
     active = true;
+
+    InbuiltScenes::CreateDebugScene("DebugScene");
 }
 
 void Engine::run() {
@@ -44,54 +46,9 @@ void Engine::run() {
     MainLoop();
 }
 
-DebugWindow* Engine::OpenDebugWindow(glm::ivec2 position, glm::ivec2 size, bool lightweight) {
-    if (!active) {
-        init();
-    }
-    s_debugLightweight = lightweight;
-    return DebugWindow::Open(position, size, nullptr, lightweight);
-}
-
-DebugWindow* Engine::OpenDebugWindow(bool lightweight) {
-    if (!active) {
-        init();
-    }
-    s_debugLightweight = lightweight;
-    glm::ivec2 size = lightweight ? glm::ivec2(380, 160) : glm::ivec2(720, 580);
-    return DebugWindow::Open(glm::ivec2(40, 40), size, nullptr, lightweight);
-}
-
-void Engine::CloseDebugWindow() {
-    DebugWindow::CloseAll();
-}
-
-DebugWindow* Engine::GetDebugWindow() {
-    return DebugWindow::GetInstance();
-}
-
-bool Engine::IsDebugWindowOpen() {
-    return DebugWindow::IsOpenStatic();
-}
-
-void Engine::SetDebugWindowLightweight(bool lightweight) {
-    s_debugLightweight = lightweight;
-    if (DebugWindow* win = DebugWindow::GetInstance()) {
-        win->SetLightweight(lightweight);
-    }
-}
-
-bool Engine::IsDebugWindowLightweight() {
-    if (DebugWindow* win = DebugWindow::GetInstance()) {
-        return win->IsLightweight();
-    }
-    return s_debugLightweight;
-}
-
 void Engine::terminate() {
     if (!active) return;
     active = false;
-
-    DebugWindow::CloseAll();
 
     // Unload all loaded scenes while OpenGL contexts are still valid
     std::vector<Scene*> allScenes = Scene::GetAllScenes();
@@ -100,6 +57,8 @@ void Engine::terminate() {
             scene->Unload();
         }
     }
+
+    InbuiltScenes::DestroyDebugScene();
 
     // Close all open GLFW windows before terminating GLFW
     std::vector<Window*> openWindows = Window::GetAllWindows();
@@ -125,9 +84,9 @@ void Engine::UpdateScenes() {
     std::unordered_set<Scene*> scenesToUpdate;
 
     if (windows.empty()) {
-        // Headless mode (no windows created): update all existing scenes
+        // Headless mode (no windows created): update all existing non-debug scenes
         for (Scene* scene : Scene::GetAllScenes()) {
-            if (scene) {
+            if (scene && scene != InbuiltScenes::s_inbuiltDebugScene) {
                 scenesToUpdate.insert(scene);
             }
         }
@@ -164,7 +123,6 @@ void Engine::RenderWindows() {
     // Snapshot open windows in case callbacks close or open windows mid-frame
     std::vector<Window*> windows = Window::GetAllWindows();
     bool vsyncAppliedThisFrame = false;
-    const bool profiling = Profiler::IsEnabled();
 
     for (Window* win : windows) {
         if (!active) break;
@@ -177,24 +135,13 @@ void Engine::RenderWindows() {
         }
 
         win->MakeContextCurrent();
+        win->Render();
 
-        if (win->IsDebugWindow()) {
-            if (profiling) Profiler::BeginSection(ProfileID::DebugOverlay);
-            win->Render();
-            if (profiling) Profiler::EndSection(ProfileID::DebugOverlay);
-        } else {
-            if (profiling) Profiler::BeginSection(ProfileID::Render3D);
-            win->Render();
-            if (profiling) Profiler::EndSection(ProfileID::Render3D);
-        }
-
-        if (profiling) Profiler::BeginSection(ProfileID::BufferSwap);
         // Pace the frame on the first presented window so N windows don't divide FPS by N
         glfwSwapInterval(vsyncAppliedThisFrame ? 0 : 1);
         vsyncAppliedThisFrame = true;
 
         win->SwapBuffers();
-        if (profiling) Profiler::EndSection(ProfileID::BufferSwap);
     }
 
     // Ensure OpenGL context is returned to the primary window after all windows render
@@ -213,16 +160,10 @@ void Engine::MainLoop() {
     double lastFrameTime = glfwGetTime();
 
     while (active) {
-        const bool profiling = Profiler::IsEnabled();
-
-        if (profiling) Profiler::BeginFrame();
-
         double currentFrameTime = glfwGetTime();
         Time::Update(&lastFrameTime, currentFrameTime);
         deltaTime = static_cast<float>(Time::deltaTime);
 
-        // 1. Events & Input Section
-        if (profiling) Profiler::BeginSection(ProfileID::EventsInput);
         glfwPollEvents();
 
         // Close any individual windows that requested to close
@@ -233,43 +174,32 @@ void Engine::MainLoop() {
                 win->Close();
             }
         }
-        if (profiling) Profiler::EndSection(ProfileID::EventsInput);
 
         if (!active) break;
 
-        // Check if any non-debug (game) window is open
-        int openGameWindows = 0;
+        // Exit main loop when no open windows remain
+        bool anyWindowOpen = false;
         for (Window* win : Window::GetAllWindows()) {
-            if (win && win->IsOpen() && !win->IsDebugWindow()) {
-                openGameWindows++;
+            if (win && win->IsOpen()) {
+                anyWindowOpen = true;
+                break;
             }
         }
 
-        // When the other (game) windows are closed, close the debug window as well
-        if (openGameWindows == 0) {
-            DebugWindow::CloseAll();
+        if (!anyWindowOpen) {
             break;
         }
 
-        // 2. Timers & Tweens Section
-        if (profiling) Profiler::BeginSection(ProfileID::TimersTweens);
         Timer::UpdateAll();
         Tween::UpdateAll();
-        if (profiling) Profiler::EndSection(ProfileID::TimersTweens);
 
         if (!active) break;
 
-        // 3. Scene & ECS Update Section
-        if (profiling) Profiler::BeginSection(ProfileID::SceneECS);
         UpdateScenes();
-        if (profiling) Profiler::EndSection(ProfileID::SceneECS);
 
         if (!active) break;
 
-        // 4. Render Phase (3D Scene Render, Debug Profiler, Buffer Swap)
         RenderWindows();
-
-        if (profiling) Profiler::EndFrame();
     }
 
     terminate();

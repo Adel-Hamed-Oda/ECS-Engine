@@ -14,14 +14,13 @@ class Scene;
 class Window
 {
     friend class Engine;
-    friend class DebugWindow;
+    friend class Scene;
 
 public:
     Event<Window> onWindowClose;
 
     static Window* GetPrimaryWindow(); // used to ensure scenes don't load on empty contexts
     static Window* Get(int id);
-    static const std::vector<Window*>& GetAllWindows();
 
     Window(
         const char* title = "New window",
@@ -30,14 +29,17 @@ public:
         Window* shareWindow = nullptr,
         bool isDebug = false
     );
-
+    Window(
+        const char* title,
+        glm::ivec2 position,
+        glm::ivec2 size,
+        bool isDebug
+    );
+    explicit Window(bool isDebug);
     virtual ~Window();
 
     virtual void Close();
     bool IsOpen() const;
-
-    int GetId() const;
-    bool GLWindowShouldClose() const;
 
     glm::ivec2 GetPosition() const;
     glm::ivec2 GetSize() const;
@@ -55,12 +57,12 @@ public:
     Entity GetCamera() const;
     virtual void SetCamera(Entity camera);
 
-    bool IsDebugWindow() const;
-    virtual void Render();
-
 protected:
     static std::vector<Window*> AllWindows;
     static int nextId;
+
+    static const std::vector<Window*>& GetAllWindows();
+    static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 
     int id = 0;
     bool m_isDebugWindow = false;
@@ -68,49 +70,10 @@ protected:
     Scene* m_scene = nullptr;
     Entity m_assignedCamera = NULL_ENTITY;
 
+    int GetId() const;
     glm::ivec2 GetFramebufferSize() const;
+    bool GLWindowShouldClose() const;
     void MakeContextCurrent();
     void SwapBuffers();
-
-    static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
-};
-
-class DebugWindow : public Window
-{
-    friend class Engine;
-
-public:
-    static DebugWindow* Open(
-        glm::ivec2 position = glm::ivec2(40, 40),
-        glm::ivec2 size = glm::ivec2(720, 580),
-        Window* shareWindow = nullptr,
-        bool lightweight = false
-    );
-    static DebugWindow* Open(bool lightweight);
-    static void CloseAll();
-    static DebugWindow* GetInstance();
-    static bool IsOpenStatic();
-
-    DebugWindow(
-        glm::ivec2 position = glm::ivec2(40, 40),
-        glm::ivec2 size = glm::ivec2(720, 580),
-        Window* shareWindow = nullptr,
-        bool lightweight = false
-    );
-    ~DebugWindow() override;
-
-    bool IsLightweight() const { return m_lightweight; }
-    void SetLightweight(bool lightweight);
-
-    void Close() override;
-    void SetScene(Scene* scene) override;
-    void SetScene(const std::string& sceneName) override;
-    void SetCamera(Entity camera) override;
-    void SetAsPrimaryWindow() override;
-    void Render() override;
-
-private:
-    static DebugWindow* s_instance;
-    bool m_lightweight = false;
-    void RenderDebugContent(int width, int height);
+    virtual void Render();
 };

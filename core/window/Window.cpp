@@ -6,6 +6,7 @@
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -14,6 +15,7 @@ std::vector<Window*> Window::AllWindows;
 int Window::nextId = 0;
 
 Window* Window::GetPrimaryWindow() {
+    // debug windows shouldn't be considered primary windows
     for (Window* win : AllWindows) {
         if (win && !win->m_isDebugWindow && win->IsOpen()) {
             return win;
@@ -39,18 +41,21 @@ Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, Window* 
     id = nextId++;
     m_isDebugWindow = isDebug;
 
+    Window* previousPrimary = GetPrimaryWindow();
+
     // Share OpenGL resources (textures, buffers, shaders) across windows
     GLFWwindow* shareContext = nullptr;
     if (shareWindow && shareWindow->m_window) {
         shareContext = shareWindow->m_window;
-    } else if (Window* primary = GetPrimaryWindow()) {
-        shareContext = primary->m_window;
+    } else if (previousPrimary && previousPrimary->m_window) {
+        shareContext = previousPrimary->m_window;
     } else if (!AllWindows.empty() && AllWindows[0]->m_window) {
         shareContext = AllWindows[0]->m_window;
     }
 
     m_window = glfwCreateWindow(size.x, size.y, title, nullptr, shareContext);
     if (m_window) {
+        glfwSetWindowUserPointer(m_window, reinterpret_cast<void*>(static_cast<uintptr_t>(id + 1)));
         glfwSetWindowPos(m_window, position.x, position.y);
         AllWindows.push_back(this);
 
@@ -62,9 +67,32 @@ Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, Window* 
             glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
         }
         glfwSetFramebufferSizeCallback(m_window, framebuffer_size_callback);
+
+        if (isDebug) {
+            SetScene(InbuiltScenes::CreateDebugScene("DebugScene"));
+            if (previousPrimary && previousPrimary != this && previousPrimary->IsOpen()) {
+                previousPrimary->MakeContextCurrent();
+            }
+        }
     } else {
         std::cerr << "Failed to create GLFW window: " << title << std::endl;
     }
+}
+
+Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, bool isDebug)
+    : Window(title, position, size, nullptr, isDebug)
+{
+}
+
+Window::Window(bool isDebug)
+    : Window(
+        isDebug ? "Debug" : "New window",
+        isDebug ? glm::ivec2(40, 40) : glm::ivec2(0, 0),
+        isDebug ? glm::ivec2(320, 190) : glm::ivec2(1920, 1080),
+        nullptr,
+        isDebug
+    )
+{
 }
 
 Window::~Window() {
@@ -93,20 +121,6 @@ void Window::Close() {
         }
     } else if (!AllWindows.empty() && AllWindows[0]->m_window) {
         glfwMakeContextCurrent(AllWindows[0]->m_window);
-    }
-
-    // When the other (game) windows are closed, ensure the debug window is closed as well
-    if (!m_isDebugWindow) {
-        bool anyGameWindowOpen = false;
-        for (Window* win : AllWindows) {
-            if (win && win->IsOpen() && !win->m_isDebugWindow) {
-                anyGameWindowOpen = true;
-                break;
-            }
-        }
-        if (!anyGameWindowOpen) {
-            DebugWindow::CloseAll();
-        }
     }
 }
 
@@ -166,8 +180,6 @@ void Window::SetTitle(const std::string& title) {
 }
 
 void Window::SetAsPrimaryWindow() {
-    if (m_isDebugWindow) return; // Debug window cannot become primary
-
     auto it = std::find(AllWindows.begin(), AllWindows.end(), this);
     if (it != AllWindows.end()) {
         std::iter_swap(AllWindows.begin(), it);
@@ -197,7 +209,11 @@ void Window::SetScene(Scene* scene) {
 }
 
 void Window::SetScene(const std::string& sceneName) {
-    m_scene = Scene::Get(sceneName);
+    Scene* scene = Scene::Get(sceneName);
+    if (!scene && sceneName == "DebugScene") {
+        scene = InbuiltScenes::CreateDebugScene("DebugScene");
+    }
+    m_scene = scene;
 }
 
 Entity Window::GetCamera() const {
@@ -206,10 +222,6 @@ Entity Window::GetCamera() const {
 
 void Window::SetCamera(Entity camera) {
     m_assignedCamera = camera;
-}
-
-bool Window::IsDebugWindow() const {
-    return m_isDebugWindow;
 }
 
 void Window::Render() {
