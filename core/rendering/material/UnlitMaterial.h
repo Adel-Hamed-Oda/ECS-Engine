@@ -64,17 +64,67 @@ public:
 			return defaultShader;
 		}
 
-		std::string vertCode = FileReader::Read("assets/Unlit.vert");
-		std::string fragCode = FileReader::Read("assets/Unlit.frag");
-
-		if (!vertCode.empty() && !fragCode.empty())
+		std::string vertCode;
+		std::string fragCode;
+		if (FileReader::Exists("assets/Unlit.vert") && FileReader::Exists("assets/Unlit.frag"))
 		{
-			defaultShader = std::make_shared<Shader>(vertCode, fragCode);
+			vertCode = FileReader::Read("assets/Unlit.vert", false);
+			fragCode = FileReader::Read("assets/Unlit.frag", false);
 		}
-		
+
+		if (vertCode.empty() || fragCode.empty())
+		{
+			vertCode = BuiltinUnlitVertexShader;
+			fragCode = BuiltinUnlitFragmentShader;
+		}
+
+		defaultShader = std::make_shared<Shader>(vertCode, fragCode);
 		return defaultShader;
 	}
 
 private:
 	inline static std::shared_ptr<Shader> defaultShader = nullptr;
+
+	inline static const std::string BuiltinUnlitVertexShader = R"(
+		#version 330 core
+		layout (location = 0) in vec3 aPos;
+		layout (location = 2) in vec4 aColor;
+		layout (location = 3) in vec2 aUV;
+
+		uniform mat4 model;
+		uniform mat4 viewproj;
+
+		out vec4 VertexColor;
+		out vec2 TexCoord;
+
+		void main() {
+			VertexColor = aColor;
+			TexCoord = aUV;
+			gl_Position = viewproj * model * vec4(aPos, 1.0);
+		}
+	)";
+
+	inline static const std::string BuiltinUnlitFragmentShader = R"(
+		#version 330 core
+		struct Material {
+			bool hasTexture;
+			sampler2D textureSampler;
+			vec4 baseColor;
+		};
+
+		in vec4 VertexColor;
+		in vec2 TexCoord;
+
+		out vec4 FragColor;
+
+		uniform Material material;
+
+		void main() {
+			vec4 result = material.baseColor * VertexColor;
+			if (material.hasTexture) {
+				result *= texture(material.textureSampler, TexCoord);
+			}
+			FragColor = result;
+		}
+	)";
 };

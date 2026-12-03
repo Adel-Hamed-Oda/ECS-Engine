@@ -21,6 +21,17 @@ void MeshRenderer::Draw(
         material->ApplyMaterial(transform, cameraTransform, viewProj, lights);
     }
 
+    DrawGeometry();
+}
+
+void MeshRenderer::DrawGeometry() const
+{
+    if (!posVBO.IsValid() && CheckMeshValidity())
+    {
+        InitializeBuffers();
+    }
+    if (!vao.IsValid() || !posVBO.IsValid() || indicesCount == 0) return;
+
     vao.Bind();
 
     glDrawElements(

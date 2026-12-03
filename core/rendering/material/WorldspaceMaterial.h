@@ -46,8 +46,9 @@ public:
 
             const std::string prefix = "lights[" + std::to_string(i) + "].";
 
-            shader->setVec3( prefix + "position", light->transform->position );
+            shader->setVec3( prefix + "position", light->transform->GetWorldPosition() );
             shader->setVec3( prefix + "color", light->lightSource->color );
+            shader->setFloat( prefix + "intensity", light->lightSource->intensity );
         }
     }
 

@@ -7,10 +7,14 @@
 #include "core/rendering/material/WorldspaceMaterial.h"
 
 class Shader;
+struct LightSource;
 
 class Renderer
 {
 public:
+    static constexpr int MAX_SHADOW_LIGHTS = 4;
+    static constexpr unsigned int SHADOW_TEXTURE_UNIT_START = 3;
+
     static void SetupRendering();
 
     static void RenderScene(
@@ -19,6 +23,9 @@ public:
         int viewportHeight = 1080,
         Entity cameraEntity = NULL_ENTITY
     );
+
+    static int GetShadowMapIndex(const LightSource* lightSource);
+    static float GetShadowFarPlane();
 
 private:
     inline static void* ft = nullptr;
@@ -29,6 +36,11 @@ private:
     inline static unsigned char depthMask = 1;
 
     static void SendLights(const Shader* shader);
+    static void EnsureShadowResources();
+    static unsigned int GetShadowFBOForCurrentContext();
+    static void RenderShadowMaps(Registry& registry);
+    static void BindShadowCubemaps();
+    static void UnbindShadowCubemaps();
     static void Enable2DState();
     static void Disable2DState();
 };

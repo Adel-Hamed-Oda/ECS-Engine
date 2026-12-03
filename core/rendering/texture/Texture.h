@@ -51,6 +51,8 @@ public:
     // Binds this texture to the specified texture unit (default GL_TEXTURE0)
     void Bind(unsigned int slot = 0) const;
     static void Unbind(unsigned int slot = 0);
+    static void BindCubemap(unsigned int cubemapID, unsigned int slot);
+    static void UnbindCubemap(unsigned int slot);
 
     bool IsValid() const;
 

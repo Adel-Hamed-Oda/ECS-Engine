@@ -153,6 +153,18 @@ void Texture::Unbind(unsigned int slot)
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void Texture::BindCubemap(unsigned int cubemapID, unsigned int slot)
+{
+    glActiveTexture(GL_TEXTURE0 + slot);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cubemapID);
+}
+
+void Texture::UnbindCubemap(unsigned int slot)
+{
+    glActiveTexture(GL_TEXTURE0 + slot);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+}
+
 bool Texture::IsValid() const
 {
     return ID != 0;

@@ -73,6 +73,8 @@ public:
         const std::vector<Light*>& lights
     ) const;
 
+    void DrawGeometry() const;
+
 private:
     mutable VAO vao;
     mutable VBO posVBO;
