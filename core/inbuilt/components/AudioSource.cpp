@@ -18,6 +18,7 @@ struct AudioSource::Impl {
     inline static std::vector<Impl*> s_activeImpls;
     ma_sound sound{};
     bool loaded = false;
+    bool hasPendingSeek = false;
     std::string loadedPath;
 
     Impl() {
@@ -38,6 +39,7 @@ struct AudioSource::Impl {
                 ma_sound_uninit(&sound);
             }
             loaded = false;
+            hasPendingSeek = false;
             loadedPath.clear();
         }
     }
@@ -81,10 +83,10 @@ AudioSource::AudioSource(
     bool playOnAwake
 )
     : filePath(filePath),
-      volume(volume),
       loop(loop),
       playOnAwake(playOnAwake),
-      m_impl(std::make_unique<Impl>())
+      m_impl(std::make_unique<Impl>()),
+      volume(std::clamp(volume, 0.0f, 1.0f))
 {
     if (this->playOnAwake && !this->filePath.empty()) {
         Play();
@@ -95,36 +97,65 @@ AudioSource::AudioSource(AudioSource&& other) noexcept = default;
 AudioSource& AudioSource::operator=(AudioSource&& other) noexcept = default;
 AudioSource::~AudioSource() = default;
 
-void AudioSource::Play() {
-    if (filePath.empty() || !InitEngine()) return;
+bool AudioSource::EnsureLoaded() const {
+    if (filePath.empty() || !InitEngine()) return false;
+    if (!m_impl) return false;
 
+    if (m_impl->loaded && m_impl->loadedPath == filePath) {
+        return true;
+    }
+
+    m_impl->Unload();
+    ma_result result = ma_sound_init_from_file(
+        &s_audioEngine,
+        filePath.c_str(),
+        MA_SOUND_FLAG_NO_SPATIALIZATION,
+        nullptr,
+        nullptr,
+        &m_impl->sound
+    );
+    if (result != MA_SUCCESS) {
+        std::cerr << "ERROR::AUDIO::FAILED_TO_LOAD: " << filePath << " (" << result << ")" << std::endl;
+        return false;
+    }
+
+    m_impl->loaded = true;
+    m_impl->loadedPath = filePath;
+    return true;
+}
+
+void AudioSource::Play() {
     if (!m_impl) {
         m_impl = std::make_unique<Impl>();
     }
-
-    if (!m_impl->loaded || m_impl->loadedPath != filePath) {
-        m_impl->Unload();
-        ma_result result = ma_sound_init_from_file(
-            &s_audioEngine,
-            filePath.c_str(),
-            MA_SOUND_FLAG_NO_SPATIALIZATION,
-            nullptr,
-            nullptr,
-            &m_impl->sound
-        );
-        if (result != MA_SUCCESS) {
-            std::cerr << "ERROR::AUDIO::FAILED_TO_LOAD: " << filePath << " (" << result << ")" << std::endl;
-            return;
-        }
-        m_impl->loaded = true;
-        m_impl->loadedPath = filePath;
-    }
+    if (!EnsureLoaded()) return;
 
     ma_sound_set_volume(&m_impl->sound, std::max(0.0f, volume));
     ma_sound_set_looping(&m_impl->sound, loop ? MA_TRUE : MA_FALSE);
     ma_sound_stop(&m_impl->sound);
-    ma_sound_seek_to_pcm_frame(&m_impl->sound, 0);
+    if (!m_impl->hasPendingSeek) {
+        ma_sound_seek_to_pcm_frame(&m_impl->sound, 0);
+    }
+    m_impl->hasPendingSeek = false;
     ma_sound_start(&m_impl->sound);
+    isPaused = false;
+}
+
+void AudioSource::Pause() {
+    if (!m_impl || !m_impl->loaded || !s_engineInitialized || isPaused) return;
+    if (!IsPlaying()) return;
+
+    ma_sound_stop(&m_impl->sound);
+    isPaused = true;
+}
+
+void AudioSource::Resume() {
+    if (!m_impl || !m_impl->loaded || !s_engineInitialized || !isPaused) return;
+
+    ma_sound_set_volume(&m_impl->sound, std::max(0.0f, volume));
+    ma_sound_set_looping(&m_impl->sound, loop ? MA_TRUE : MA_FALSE);
+    ma_sound_start(&m_impl->sound);
+    isPaused = false;
 }
 
 void AudioSource::Stop() {
@@ -132,4 +163,66 @@ void AudioSource::Stop() {
 
     ma_sound_stop(&m_impl->sound);
     ma_sound_seek_to_pcm_frame(&m_impl->sound, 0);
+    m_impl->hasPendingSeek = false;
+    isPaused = false;
+}
+
+float AudioSource::GetVolume() const {
+    return volume;
+}
+
+void AudioSource::SetVolume(float newVolume) {
+    volume = std::clamp(newVolume, 0.0f, 1.0f);
+    if (m_impl && m_impl->loaded && s_engineInitialized) {
+        ma_sound_set_volume(&m_impl->sound, volume);
+    }
+}
+
+float AudioSource::GetLength() const {
+    if (!EnsureLoaded()) return 0.0f;
+
+    float lengthInSeconds = 0.0f;
+    if (ma_sound_get_length_in_seconds(&m_impl->sound, &lengthInSeconds) != MA_SUCCESS) {
+        return 0.0f;
+    }
+    return lengthInSeconds;
+}
+
+float AudioSource::GetTimePercentage() const {
+    if (!m_impl || !m_impl->loaded || !s_engineInitialized) return 0.0f;
+
+    const float length = GetLength();
+    if (length <= 0.0f) return 0.0f;
+
+    float cursorSeconds = 0.0f;
+    if (ma_sound_get_cursor_in_seconds(&m_impl->sound, &cursorSeconds) != MA_SUCCESS) {
+        return 0.0f;
+    }
+
+    return std::clamp((cursorSeconds / length), 0.0f, 1.0f);
+}
+
+void AudioSource::SetTimePercentage(float percentage) {
+    if (!m_impl) return;
+    if (!EnsureLoaded()) return;
+
+    const float length = GetLength();
+    if (length <= 0.0f) return;
+
+    const float clamped = std::clamp(percentage, 0.0f, 1.0f);
+    const float targetSeconds = clamped * length;
+    ma_sound_seek_to_second(&m_impl->sound, targetSeconds);
+
+    if (!IsPlaying()) {
+        m_impl->hasPendingSeek = true;
+    }
+}
+
+bool AudioSource::IsPlaying() const {
+    if (!m_impl || !m_impl->loaded || !s_engineInitialized) return false;
+    return ma_sound_is_playing(&m_impl->sound) == MA_TRUE;
+}
+
+bool AudioSource::IsPaused() const {
+    return isPaused;
 }

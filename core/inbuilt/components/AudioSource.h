@@ -8,7 +8,6 @@ class AudioSource {
 
 public:
     std::string filePath;
-    float volume = 1.0f;
     bool loop = false;
     bool playOnAwake = false;
 
@@ -29,12 +28,28 @@ public:
     ~AudioSource();
 
     void Play();
+    void Pause();
+    void Resume();
     void Stop();
+
+    bool IsPlaying() const;
+    bool IsPaused() const;
+
+    float GetVolume() const;
+    void SetVolume(float newVolume);
+
+    float GetLength() const;
+    float GetTimePercentage() const;
+    void SetTimePercentage(float percentage);
 
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 
+    float volume = 1.0f;
+    bool isPaused = false;
+
     static bool InitEngine();
     static void ShutdownEngine();
+    bool EnsureLoaded() const;
 };
