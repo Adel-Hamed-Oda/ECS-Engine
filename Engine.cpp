@@ -31,6 +31,7 @@ void Engine::init() {
     }
 
     Renderer::SetupRendering();
+    AudioSource::InitEngine();
 
     active = true;
 }
@@ -68,6 +69,7 @@ void Engine::terminate() {
 
     Timer::ClearAll();
     Tween::ClearAll();
+    AudioSource::ShutdownEngine();
 
     glfwTerminate();
 }

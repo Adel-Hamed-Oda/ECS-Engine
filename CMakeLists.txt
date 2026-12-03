@@ -37,6 +37,7 @@ add_library(Engine STATIC
     "core/inbuilt/components/MeshRenderer.cpp"
     "core/inbuilt/components/TextRenderer.cpp"
     "core/inbuilt/components/ImageRenderer.cpp"
+    "core/inbuilt/components/AudioSource.cpp"
     "core/rendering/Renderer.cpp"
     "core/rendering/buffers/VBO.cpp"
     "core/rendering/buffers/EBO.cpp"
@@ -54,6 +55,7 @@ add_library(Engine STATIC
     "peripherals/Mouse.cpp"
     "external/implementations/glad.cpp"
     "external/implementations/stb.cpp"
+    "external/implementations/miniaudio.cpp"
 )
 
 target_include_directories(Engine PUBLIC
