@@ -216,14 +216,6 @@ private:
 		uniform Material material;
 		uniform samplerCube shadowMaps[4];
 
-		const vec3 gridSamplingDisk[20] = vec3[](
-			vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
-			vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
-			vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
-			vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
-			vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
-		);
-
 		float SampleShadowCubemap(int index, vec3 dir) {
 			if (index == 0) return texture(shadowMaps[0], dir).r;
 			if (index == 1) return texture(shadowMaps[1], dir).r;
@@ -239,21 +231,29 @@ private:
 				return 0.0;
 			}
 
+			// Interpolate the bias based on the surface angle to reduce shadow acne
 			vec3 lightDir = normalize(lightPos - fragPos);
-			float bias = max(0.05 * (1.0 - max(dot(normal, lightDir), 0.0)), 0.02);
-			float viewDistance = length(viewingPosition - fragPos);
-			float diskRadius = (1.0 + (viewDistance / farPlane)) / 50.0;
+			float bias = mix(0.05, 0.015, max(dot(normal, lightDir), 0.0));
 
+			// Average nearby samples around the shadow ray to soften jagged edges
 			float shadow = 0.0;
-			for (int i = 0; i < 20; ++i) {
-				float closestDepth = SampleShadowCubemap(shadowIndex, fragToLight + gridSamplingDisk[i] * diskRadius);
-				closestDepth *= farPlane;
-				if (currentDepth - bias > closestDepth) {
-					shadow += 1.0;
+			float offsetStep = 0.025;
+			int samples = 0;
+
+			for (int x = -1; x <= 1; x++) {
+				for (int y = -1; y <= 1; y++) {
+					for (int z = -1; z <= 1; z++) {
+						vec3 offset = vec3(x, y, z) * offsetStep;
+						float closestDepth = SampleShadowCubemap(shadowIndex, fragToLight + offset) * farPlane;
+
+						// Smoothly fade the shadow test instead of a hard cut
+						shadow += smoothstep(closestDepth + bias * 0.5, closestDepth + bias * 1.5, currentDepth);
+						samples++;
+					}
 				}
 			}
-			shadow /= 20.0;
-			return shadow;
+
+			return shadow / float(samples);
 		}
 
 		void main() {
@@ -290,6 +290,7 @@ private:
 
 				vec3 reflectDir = reflect(-lightDir, norm);
 				float spec = pow(max(dot(viewDir, reflectDir), 0.0), max(material.shininess, 1.0));
+				spec *= smoothstep(0.0, 0.15, diff);
 				vec3 specular = specStrength * spec * lightRadiance;
 
 				float shadow = 0.0;
