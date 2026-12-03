@@ -1,13 +1,11 @@
 #pragma once
 
-#include <glad/gl.h>
-#include <iostream>
 #include "core/rendering/buffers/VBO.h"
 #include "core/rendering/buffers/EBO.h"
 
 class VAO {
 public:
-    GLuint ID = 0;
+    unsigned int ID = 0;
 
     VAO() {
         Create();
@@ -33,48 +31,22 @@ public:
         Delete();
     }
 
-    void Create() {
-        if (ID != 0 || !glad_glGenVertexArrays) return;
-
-        glGenVertexArrays(1, &ID);
-        if (ID == 0) {
-            std::cerr << "ERROR::VAO::CREATION_FAILED" << std::endl;
-        }
-    }
-
-    void Delete() {
-        if (ID != 0) {
-            glDeleteVertexArrays(1, &ID);
-            ID = 0;
-        }
-    }
+    void Create();
+    void Delete();
 
     bool IsValid() const { return ID != 0; }
-    void Bind() const { if (ID != 0) glBindVertexArray(ID); }
-    static void Unbind() { glBindVertexArray(0); }
+    void Bind() const;
+    static void Unbind();
 
     void LinkAttrib(
         const VBO& vbo,
-        const GLuint layout,
-        const GLint numComponents,
-        const GLenum type,
-        const GLsizei stride,
+        unsigned int layout,
+        int numComponents,
+        unsigned int type,
+        int stride,
         const void* offset = nullptr,
-        const GLboolean normalized = GL_FALSE
-    ) const {
-        if (ID == 0 || !vbo.IsValid()) return;
+        unsigned char normalized = 0
+    ) const;
 
-        Bind();
-        vbo.Bind();
-        glVertexAttribPointer(layout, numComponents, type, normalized, stride, offset);
-        glEnableVertexAttribArray(layout);
-        VBO::Unbind();
-    }
-
-    void LinkEBO(const EBO& ebo) const {
-        if (ID == 0 || !ebo.IsValid()) return;
-
-        Bind();
-        ebo.Bind();
-    }
+    void LinkEBO(const EBO& ebo) const;
 };

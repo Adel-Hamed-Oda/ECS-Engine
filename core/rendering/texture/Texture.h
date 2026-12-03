@@ -1,6 +1,5 @@
 #pragma once
 
-#include <glad/gl.h>
 #include <string>
 #include <vector>
 #include <memory>
@@ -96,5 +95,5 @@ private:
     void LoadFromFile(const std::string& texturePath);
     void LoadFromPixels(const unsigned char* data, int w, int h, int channels);
     void UploadToGPU(const unsigned char* data, int width, int height, int nrChannels);
-    static GLenum GetFormatFromChannels(int nrChannels);
+    static unsigned int GetFormatFromChannels(int nrChannels);
 };

@@ -1,4 +1,5 @@
 #include "Texture.h"
+#include <glad/gl.h>
 #include <stb_image.h>
 #include <iostream>
 #include <utility>
@@ -254,7 +255,7 @@ void Texture::UploadToGPU(const unsigned char* data, int w, int h, int channels)
     ID = texID;
 }
 
-GLenum Texture::GetFormatFromChannels(int channels)
+unsigned int Texture::GetFormatFromChannels(int channels)
 {
     switch (channels)
     {

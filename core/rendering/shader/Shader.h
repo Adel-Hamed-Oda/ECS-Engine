@@ -1,15 +1,7 @@
 #pragma once
 
-#include <glad/gl.h>
-#include <string>
-#include <vector>
-#include <memory>
-#include <iostream>
 #include <glm/glm.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
-#include "core/asset_management/FileReader.h"
-#include "core/FallBacks.h"
+#include <string>
 
 class Shader
 {
@@ -17,13 +9,10 @@ public:
     struct FromSourceTag {};
     static inline constexpr FromSourceTag FromSource{};
 
-    GLuint ID = 0;
+    unsigned int ID = 0;
 
     Shader() = default;
-
-    Shader(const std::string& vertexCode, const std::string& fragmentCode) {
-        InitFromSource(vertexCode, fragmentCode);
-    }
+    Shader(const std::string& vertexCode, const std::string& fragmentCode);
 
     Shader(const Shader&) = delete;
     Shader& operator=(const Shader&) = delete;
@@ -32,158 +21,26 @@ public:
         other.ID = 0;
     }
 
-    Shader& operator=(Shader&& other) noexcept {
-        if (this != &other) {
-            if (ID != 0) glDeleteProgram(ID);
-            ID = other.ID;
-            other.ID = 0;
-        }
-        return *this;
-    }
+    Shader& operator=(Shader&& other) noexcept;
 
-    ~Shader() { if (ID != 0) glDeleteProgram(ID); }
+    ~Shader();
 
     bool IsValid() const { return ID != 0; }
-    void use() const { if (ID != 0) glUseProgram(ID); }
+    void use() const;
 
-    void setBool(const std::string& uniformName, bool value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform1i(location, static_cast<int>(value));
-    }
-    void setInt(const std::string& uniformName, int value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform1i(location, value);
-    }
-    void setFloat(const std::string& uniformName, float value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform1f(location, value);
-    }
-    void setVec2(const std::string& uniformName, const glm::vec2& value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform2fv(location, 1, glm::value_ptr(value));
-    }
-    void setVec3(const std::string& uniformName, const glm::vec3& value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform3fv(location, 1, glm::value_ptr(value));
-    }
-    void setVec4(const std::string& uniformName, const glm::vec4& value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniform4fv(location, 1, glm::value_ptr(value));
-    }
-    void setMat4(const std::string& uniformName, const glm::mat4& value) const
-    {
-        GLint location = GetUniformLocation(uniformName);
-        if (location != -1)
-            glUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(value));
-    }
+    void setBool(const std::string& uniformName, bool value) const;
+    void setInt(const std::string& uniformName, int value) const;
+    void setFloat(const std::string& uniformName, float value) const;
+    void setVec2(const std::string& uniformName, const glm::vec2& value) const;
+    void setVec3(const std::string& uniformName, const glm::vec3& value) const;
+    void setVec4(const std::string& uniformName, const glm::vec4& value) const;
+    void setMat4(const std::string& uniformName, const glm::mat4& value) const;
 
 private:
-    void InitFromSource(const std::string& vertexCode, const std::string& fragmentCode) {
-        ID = BuildProgram(vertexCode, fragmentCode);
-        if (!IsValid())
-        {
-            std::cerr << "ERROR::SHADER::CREATION_FAILED: From source code" << std::endl;
-            ID = BuildProgram(FallBacks::VertexShaderCode, FallBacks::FragmentShaderCode);
-        }
-    }
-
-    static GLuint BuildProgram(const std::string& vertexCode, const std::string& fragmentCode)
-    {
-        if (vertexCode.empty() || fragmentCode.empty()) return 0;
-
-        GLuint vertex = CompileShader(vertexCode, GL_VERTEX_SHADER);
-        if (vertex == 0)
-            return 0;
-
-        GLuint fragment = CompileShader(fragmentCode, GL_FRAGMENT_SHADER);
-        if (fragment == 0)
-        {
-            glDeleteShader(vertex);
-            return 0;
-        }
-
-        GLuint programID = glCreateProgram();
-        glAttachShader(programID, vertex);
-        glAttachShader(programID, fragment);
-        glLinkProgram(programID);
-
-        GLint success = 0;
-        glGetProgramiv(programID, GL_LINK_STATUS, &success);
-        if (!success)
-        {
-            std::cerr << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n" << GetProgramLog(programID) << std::endl;
-            glDeleteProgram(programID);
-            programID = 0;
-        }
-
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-
-        return programID;
-    }
-
-    GLint GetUniformLocation(const std::string& uniformName) const
-    {
-        if (ID == 0)
-            return -1;
-
-        return glGetUniformLocation(ID, uniformName.c_str());
-    }
-
-    static std::string GetShaderLog(GLuint shader)
-    {
-        GLint length = 0;
-        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
-        if (length <= 1)
-            return "";
-
-        std::vector<char> log(static_cast<size_t>(length));
-        glGetShaderInfoLog(shader, length, nullptr, log.data());
-        return std::string(log.data());
-    }
-
-    static std::string GetProgramLog(GLuint program)
-    {
-        GLint length = 0;
-        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
-        if (length <= 1)
-            return "";
-
-        std::vector<char> log(static_cast<size_t>(length));
-        glGetProgramInfoLog(program, length, nullptr, log.data());
-        return std::string(log.data());
-    }
-
-    static GLuint CompileShader(const std::string& source, GLenum shaderType)
-    {
-        const char* shaderCode = source.c_str();
-        GLuint shader = glCreateShader(shaderType);
-        glShaderSource(shader, 1, &shaderCode, nullptr);
-        glCompileShader(shader);
-
-        GLint success = 0;
-        glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-        if (!success)
-        {
-            const char* shaderTypeName = (shaderType == GL_VERTEX_SHADER) ? "VERTEX" : "FRAGMENT";
-            std::cerr << "ERROR::SHADER::" << shaderTypeName << "::COMPILATION_FAILED\n"
-                      << GetShaderLog(shader) << std::endl;
-            glDeleteShader(shader);
-            return 0;
-        }
-
-        return shader;
-    }
+    void InitFromSource(const std::string& vertexCode, const std::string& fragmentCode);
+    static unsigned int BuildProgram(const std::string& vertexCode, const std::string& fragmentCode);
+    int GetUniformLocation(const std::string& uniformName) const;
+    static std::string GetShaderLog(unsigned int shader);
+    static std::string GetProgramLog(unsigned int program);
+    static unsigned int CompileShader(const std::string& source, unsigned int shaderType);
 };

@@ -1,32 +1,19 @@
 #pragma once
 
-#include <glad/gl.h>
+#include <cstddef>
 #include <vector>
-#include <iostream>
 
 class VBO {
 public:
-    GLuint ID = 0;
+    unsigned int ID = 0;
 
     VBO() = default;
 
-    VBO(const GLsizeiptr sizeInBytes, const void* data, const GLenum usage = GL_STATIC_DRAW) {
-        if (sizeInBytes <= 0 || !glad_glGenBuffers) return;
-
-        glGenBuffers(1, &ID);
-        if (ID == 0) {
-            std::cerr << "ERROR::VBO::CREATION_FAILED" << std::endl;
-            return;
-        }
-
-        glBindBuffer(GL_ARRAY_BUFFER, ID);
-        glBufferData(GL_ARRAY_BUFFER, sizeInBytes, data, usage);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-    }
+    VBO(std::ptrdiff_t sizeInBytes, const void* data, unsigned int usage = 0x88E4);
 
     template <typename T>
-    explicit VBO(const std::vector<T>& data, const GLenum usage = GL_STATIC_DRAW)
-        : VBO(static_cast<GLsizeiptr>(data.size() * sizeof(T)), data.data(), usage) {}
+    explicit VBO(const std::vector<T>& data, unsigned int usage = 0x88E4)
+        : VBO(static_cast<std::ptrdiff_t>(data.size() * sizeof(T)), data.data(), usage) {}
 
     VBO(const VBO&) = delete;
     VBO& operator=(const VBO&) = delete;
@@ -49,13 +36,7 @@ public:
     }
 
     bool IsValid() const { return ID != 0; }
-    void Bind() const { if (ID != 0) glBindBuffer(GL_ARRAY_BUFFER, ID); }
-    static void Unbind() { glBindBuffer(GL_ARRAY_BUFFER, 0); }
-
-    void Delete() {
-        if (ID != 0) {
-            glDeleteBuffers(1, &ID);
-            ID = 0;
-        }
-    }
+    void Bind() const;
+    static void Unbind();
+    void Delete();
 };
