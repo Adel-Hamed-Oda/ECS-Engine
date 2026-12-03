@@ -190,6 +190,11 @@ void Engine::MainLoop() {
             break;
         }
 
+        if (Window* primary = Window::GetPrimaryWindow()) {
+            primary->MakeContextCurrent();
+        }
+        
+        KeyBoard::Update();
         Timer::UpdateAll();
         Tween::UpdateAll();
 
