@@ -9,19 +9,7 @@
 
 namespace {
 
-static unsigned int ConvertFlags(ModelLoaderFlags flags) {
-    unsigned int aiFlags = 0;
-    if (flags & ModelLoaderFlags::Triangulate)           aiFlags |= aiProcess_Triangulate;
-    if (flags & ModelLoaderFlags::GenSmoothNormals)      aiFlags |= aiProcess_GenSmoothNormals;
-    if (flags & ModelLoaderFlags::GenNormals)            aiFlags |= aiProcess_GenNormals;
-    if (flags & ModelLoaderFlags::FlipUVs)               aiFlags |= aiProcess_FlipUVs;
-    if (flags & ModelLoaderFlags::CalcTangentSpace)      aiFlags |= aiProcess_CalcTangentSpace;
-    if (flags & ModelLoaderFlags::JoinIdenticalVertices) aiFlags |= aiProcess_JoinIdenticalVertices;
-    if (flags & ModelLoaderFlags::OptimizeMeshes)        aiFlags |= (aiProcess_OptimizeMeshes | aiProcess_OptimizeGraph);
-    return aiFlags;
-}
-
-static glm::mat4 ConvertMatrix(const aiMatrix4x4& from) {
+static glm::mat4 ai_to_glm_matrix(const aiMatrix4x4& from) {
     glm::mat4 to;
     to[0][0] = from.a1; to[1][0] = from.a2; to[2][0] = from.a3; to[3][0] = from.a4;
     to[0][1] = from.b1; to[1][1] = from.b2; to[2][1] = from.b3; to[3][1] = from.b4;
@@ -36,7 +24,7 @@ static void ProcessNode(
     ModelData& model,
     const aiScene* scene
 ) {
-    glm::mat4 localTransform = ConvertMatrix(node->mTransformation);
+    glm::mat4 localTransform = ai_to_glm_matrix(node->mTransformation);
     glm::mat4 currentTransform = parentTransform * localTransform;
 
     for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
@@ -66,7 +54,7 @@ static void ProcessNode(
     }
 }
 
-} // anonymous namespace
+}
 
 std::string ModelLoader::GetDirectory(const std::string& filepath) {
     size_t lastSlash = filepath.find_last_of("/\\");
@@ -97,7 +85,7 @@ bool ModelLoader::Load(const std::string& filepath, ModelData& outModel, ModelLo
     outModel.name = GetFilename(filepath);
 
     Assimp::Importer importer;
-    unsigned int aiFlags = ConvertFlags(flags);
+    unsigned int aiFlags = static_cast<unsigned int>(flags);
 
     const aiScene* scene = importer.ReadFile(filepath, aiFlags);
     if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode) {
