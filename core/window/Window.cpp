@@ -53,6 +53,7 @@ Window::Window(const char* title, glm::ivec2 position, glm::ivec2 size, Window* 
         shareContext = AllWindows[0]->m_window;
     }
 
+    glfwWindowHint(GLFW_SAMPLES, Config::MSAA ? 4 : 0);
     m_window = glfwCreateWindow(size.x, size.y, title, nullptr, shareContext);
     if (m_window) {
         glfwSetWindowUserPointer(m_window, reinterpret_cast<void*>(static_cast<uintptr_t>(id + 1)));

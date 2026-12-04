@@ -1,4 +1,5 @@
 #include "core/rendering/Renderer.h"
+#include "Config.h"
 
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -87,10 +88,6 @@ void Renderer::SetupRendering()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // Configure MSAA for smoother edges
-    glEnable(GL_MULTISAMPLE);
-    glEnable(GL_DEPTH_TEST);
-
     FT_Library ftLib = static_cast<FT_Library>(ft);
     if (!ftLib && FT_Init_FreeType(&ftLib) == 0)
     {
@@ -131,6 +128,12 @@ void Renderer::RenderScene(
 {
     if (!scene)
         return;
+
+    if (glad_glEnable && glad_glDisable)
+    {
+        if (Config::MSAA) glEnable(GL_MULTISAMPLE);
+        else glDisable(GL_MULTISAMPLE);
+    }
 
     float aspectRatio = (viewportHeight > 0)
         ? static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight)
