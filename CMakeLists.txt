@@ -39,6 +39,7 @@ add_library(Engine STATIC
     "core/inbuilt/components/ImageRenderer.cpp"
     "core/inbuilt/components/AudioSource.cpp"
     "core/rendering/Renderer.cpp"
+    "core/rendering/material/WorldspaceMaterial.cpp"
     "core/rendering/buffers/VBO.cpp"
     "core/rendering/buffers/EBO.cpp"
     "core/rendering/buffers/VAO.cpp"

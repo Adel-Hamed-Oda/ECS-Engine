@@ -94,13 +94,16 @@ private:
 		uniform mat4 model;
 		uniform mat4 viewproj;
 
+		out vec3 FragPos;
 		out vec4 VertexColor;
 		out vec2 TexCoord;
 
 		void main() {
+			vec4 worldPos = model * vec4(aPos, 1.0);
+			FragPos = worldPos.xyz;
 			VertexColor = aColor;
 			TexCoord = aUV;
-			gl_Position = viewproj * model * vec4(aPos, 1.0);
+			gl_Position = viewproj * worldPos;
 		}
 	)";
 
@@ -112,17 +115,32 @@ private:
 			vec4 baseColor;
 		};
 
+		struct Fog {
+			bool enabled;
+			vec3 color;
+			float density;
+		};
+
+		in vec3 FragPos;
 		in vec4 VertexColor;
 		in vec2 TexCoord;
 
 		out vec4 FragColor;
 
+		uniform vec3 viewingPosition;
 		uniform Material material;
+		uniform Fog fog;
 
 		void main() {
 			vec4 result = material.baseColor * VertexColor;
 			if (material.hasTexture) {
 				result *= texture(material.textureSampler, TexCoord);
+			}
+			if (fog.enabled) {
+				vec3 diff = viewingPosition - FragPos;
+				float distSq = dot(diff, diff);
+				float fogFactor = clamp(1.0 - exp(-(fog.density * fog.density) * distSq), 0.0, 1.0);
+				result.rgb = mix(result.rgb, fog.color, fogFactor);
 			}
 			FragColor = result;
 		}

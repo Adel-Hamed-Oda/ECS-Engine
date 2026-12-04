@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 
 #include "core/scenes/Scene.h"
+#include "core/inbuilt/components/Fog.h"
 #include "core/rendering/material/WorldspaceMaterial.h"
 
 class Shader;
@@ -27,6 +28,7 @@ public:
 
     static int GetShadowMapIndex(const LightSource* lightSource);
     static float GetShadowFarPlane();
+    static const Fog& GetActiveFog();
 
 private:
     inline static void* ft = nullptr;

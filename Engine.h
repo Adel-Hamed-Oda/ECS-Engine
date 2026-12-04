@@ -13,6 +13,7 @@
 #include "core/inbuilt/components/Transform2D.h"
 #include "core/inbuilt/components/Camera.h"
 #include "core/inbuilt/components/Camera2D.h"
+#include "core/inbuilt/components/Fog.h"
 #include "core/inbuilt/components/LightSource.h"
 #include "core/inbuilt/components/MeshRenderer.h"
 #include "core/inbuilt/components/TextRenderer.h"

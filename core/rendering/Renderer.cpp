@@ -39,6 +39,7 @@ std::unique_ptr<Shader> g_shadowDepthShader;
 
 std::shared_ptr<UnlitMaterial> g_skyboxMaterial;
 std::unordered_map<GLFWwindow*, std::unique_ptr<MeshRenderer>> g_skyboxRenderers;
+Fog g_activeFog(glm::vec3(0.0f), 0.0f, false);
 
 const std::string g_shadowDepthVertShader = R"(
     #version 330 core
@@ -118,6 +119,7 @@ void Renderer::ShutdownRendering()
     }
 
     g_shadowFBOs.clear();
+    g_activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
 }
 
 void Renderer::RenderScene(
@@ -142,6 +144,9 @@ void Renderer::RenderScene(
     const Transform camTransform = (cameraEntity != NULL_ENTITY && registry.HasComponent<Transform>(cameraEntity))
         ? registry.GetComponent<Transform>(cameraEntity)
         : Transform();
+    const Fog cameraFog = (cameraEntity != NULL_ENTITY && registry.HasComponent<Fog>(cameraEntity))
+        ? registry.GetComponent<Fog>(cameraEntity)
+        : Fog(glm::vec3(0.0f), 0.0f, false);
     const glm::mat4 viewProj = cam.GetViewProjMatrix(&camTransform, aspectRatio);
 
     registry.ForEach<Transform, LightSource>([&](Entity, Transform& transform, LightSource& lightSource) {
@@ -152,7 +157,11 @@ void Renderer::RenderScene(
     });
 
     RenderShadowMaps(registry);
+
+    g_activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
     RenderSkybox(cam, camTransform, viewProj);
+
+    g_activeFog = cameraFog;
     BindShadowCubemaps();
 
     registry.ForEach<Transform, MeshRenderer>([&](Entity, Transform& transform, MeshRenderer& meshRenderer) {
@@ -160,6 +169,7 @@ void Renderer::RenderScene(
     });
 
     UnbindShadowCubemaps();
+    g_activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
 
     // default orthographic projection for 2D rendering
     const glm::mat4 orthoProjection = glm::ortho(0.0f, static_cast<float>(viewportWidth), 0.0f, static_cast<float>(viewportHeight));
@@ -220,6 +230,11 @@ int Renderer::GetShadowMapIndex(const LightSource* lightSource)
 float Renderer::GetShadowFarPlane()
 {
     return SHADOW_FAR_PLANE;
+}
+
+const Fog& Renderer::GetActiveFog()
+{
+    return g_activeFog;
 }
 
 void Renderer::RenderSkybox(

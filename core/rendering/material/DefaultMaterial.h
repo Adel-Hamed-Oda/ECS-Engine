@@ -202,6 +202,12 @@ private:
 			bool receive_shadows;
 		};
 
+		struct Fog {
+			bool enabled;
+			vec3 color;
+			float density;
+		};
+
 		in vec3 FragPos;
 		in vec3 Normal;
 		in vec4 VertexColor;
@@ -214,6 +220,7 @@ private:
 		uniform int numLights;
 		uniform Light lights[16];
 		uniform Material material;
+		uniform Fog fog;
 		uniform samplerCube shadowMaps[4];
 
 		float SampleShadowCubemap(int index, vec3 dir) {
@@ -305,6 +312,13 @@ private:
 				}
 
 				lighting += (1.0 - shadow) * (diffuse + specular);
+			}
+
+			if (fog.enabled) {
+				vec3 diff = viewingPosition - FragPos;
+				float distSq = dot(diff, diff);
+				float fogFactor = clamp(1.0 - exp(-(fog.density * fog.density) * distSq), 0.0, 1.0);
+				lighting = mix(lighting, fog.color, fogFactor);
 			}
 
 			FragColor = vec4(lighting, albedo.a);
