@@ -16,6 +16,7 @@ public:
     static constexpr unsigned int SHADOW_TEXTURE_UNIT_START = 3;
 
     static void SetupRendering();
+    static void ShutdownRendering();
 
     static void RenderScene(
         Scene* scene,
@@ -36,6 +37,11 @@ private:
     inline static unsigned char depthMask = 1;
 
     static void SendLights(const Shader* shader);
+    static void RenderSkybox(
+        const Camera& cam,
+        const Transform& camTransform,
+        const glm::mat4& viewProj
+    );
     static void EnsureShadowResources();
     static unsigned int GetShadowFBOForCurrentContext();
     static void RenderShadowMaps(Registry& registry);

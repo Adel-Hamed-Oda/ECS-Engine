@@ -58,6 +58,7 @@ void Engine::terminate() {
     }
 
     InbuiltScenes::DestroyDebugScene();
+    Renderer::ShutdownRendering();
 
     // Close all open GLFW windows before terminating GLFW
     std::vector<Window*> openWindows = Window::GetAllWindows();

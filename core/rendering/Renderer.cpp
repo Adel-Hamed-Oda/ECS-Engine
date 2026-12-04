@@ -21,6 +21,7 @@
 #include "core/inbuilt/components/TextRenderer.h"
 #include "core/inbuilt/components/ImageRenderer.h"
 #include "core/rendering/font/Font.h"
+#include "core/rendering/mesh/Primitives.h"
 #include "core/rendering/shader/Shader.h"
 #include "core/rendering/texture/Texture.h"
 #include "core/rendering/material/UnlitMaterial.h"
@@ -35,6 +36,9 @@ std::array<unsigned int, Renderer::MAX_SHADOW_LIGHTS> g_shadowCubemaps = {};
 std::unordered_map<GLFWwindow*, unsigned int> g_shadowFBOs;
 std::unordered_map<const LightSource*, int> g_lightShadowIndices;
 std::unique_ptr<Shader> g_shadowDepthShader;
+
+std::shared_ptr<UnlitMaterial> g_skyboxMaterial;
+std::unordered_map<GLFWwindow*, std::unique_ptr<MeshRenderer>> g_skyboxRenderers;
 
 const std::string g_shadowDepthVertShader = R"(
     #version 330 core
@@ -90,6 +94,28 @@ void Renderer::SetupRendering()
     }
 }
 
+void Renderer::ShutdownRendering()
+{
+    g_skyboxRenderers.clear();
+    g_skyboxMaterial.reset();
+    g_shadowDepthShader.reset();
+    g_lightShadowIndices.clear();
+
+    if (glad_glDeleteTextures)
+    {
+        for (unsigned int& cubemapID : g_shadowCubemaps)
+        {
+            if (cubemapID != 0)
+            {
+                glDeleteTextures(1, &cubemapID);
+                cubemapID = 0;
+            }
+        }
+    }
+
+    g_shadowFBOs.clear();
+}
+
 void Renderer::RenderScene(
     Scene* scene,
     int viewportWidth,
@@ -122,6 +148,7 @@ void Renderer::RenderScene(
     });
 
     RenderShadowMaps(registry);
+    RenderSkybox(cam, camTransform, viewProj);
     BindShadowCubemaps();
 
     registry.ForEach<Transform, MeshRenderer>([&](Entity, Transform& transform, MeshRenderer& meshRenderer) {
@@ -189,6 +216,61 @@ int Renderer::GetShadowMapIndex(const LightSource* lightSource)
 float Renderer::GetShadowFarPlane()
 {
     return SHADOW_FAR_PLANE;
+}
+
+void Renderer::RenderSkybox(
+    const Camera& cam,
+    const Transform& camTransform,
+    const glm::mat4& viewProj
+)
+{
+    if (!cam.skybox_texture || !cam.skybox_texture->IsValid()) return;
+
+    GLFWwindow* currentContext = glfwGetCurrentContext();
+    if (!currentContext) return;
+
+    if (!g_skyboxMaterial)
+    {
+        g_skyboxMaterial = std::make_shared<UnlitMaterial>();
+    }
+
+    auto& skyRenderer = g_skyboxRenderers[currentContext];
+    if (!skyRenderer)
+    {
+        std::unique_ptr<Mesh> sphereMesh = Primitives::CreateSphere(
+            1.0f,
+            48,
+            64,
+            glm::vec4(1.0f),
+            true
+        );
+        for (glm::vec2& uv : sphereMesh->uvs)
+        {
+            uv.y = std::clamp(uv.y, 0.002f, 0.998f);
+        }
+        skyRenderer = std::make_unique<MeshRenderer>(std::move(sphereMesh), g_skyboxMaterial);
+    }
+
+    g_skyboxMaterial->texture = cam.skybox_texture;
+
+    Transform skyTransform;
+    skyTransform.position = camTransform.GetWorldPosition();
+    const float skyRadius = std::max(1.0f, (cam.nearPlane + cam.farPlane) * 0.5f);
+    skyTransform.scale = glm::vec3(skyRadius);
+
+    const GLboolean prevDepthTest = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean prevDepthMask = GL_TRUE;
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &prevDepthMask);
+
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+
+    const std::vector<Light*> noLights;
+    skyRenderer->Draw(&skyTransform, &camTransform, viewProj, noLights);
+
+    glDepthMask(prevDepthMask);
+    if (prevDepthTest) glEnable(GL_DEPTH_TEST);
+    else glDisable(GL_DEPTH_TEST);
 }
 
 void Renderer::EnsureShadowResources()

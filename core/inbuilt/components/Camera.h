@@ -3,15 +3,22 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "Transform.h"
+#include "core/rendering/texture/Texture.h"
 
 struct Camera {
 public:
     float fov = 45.0f;
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
+    Texture* skybox_texture = nullptr;
 
-    Camera(float fov = 45.0f, float nearPlane = 0.1f, float farPlane = 1000.0f)
-        : fov(fov), nearPlane(nearPlane), farPlane(farPlane) {}
+    Camera(
+        float fov = 45.0f,
+        float nearPlane = 0.1f,
+        float farPlane = 1000.0f,
+        Texture* skyboxTexture = nullptr
+    )
+        : fov(fov), nearPlane(nearPlane), farPlane(farPlane), skybox_texture(skyboxTexture) {}
 
     ~Camera() = default;
 

@@ -12,7 +12,8 @@ class Primitives {
 public:
     static std::unique_ptr<Mesh> CreateCube(
         glm::vec3 dimensions = glm::vec3(1.0f),
-        glm::vec4 color = glm::vec4(1.0f)
+        glm::vec4 color = glm::vec4(1.0f),
+        bool inward = false
     )
     {
         std::unique_ptr<Mesh> mesh = std::make_unique<Mesh>();
@@ -170,6 +171,10 @@ public:
             glm::vec2(0.0f, 1.0f)
         };
 
+        if (inward) {
+            FlipWinding(*mesh);
+        }
+
         return std::move(mesh);
     }
 
@@ -177,7 +182,8 @@ public:
         float radius = 0.5f,
         unsigned int latitudeBands = 20,
         unsigned int longitudeBands = 20,
-        glm::vec4 color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f)
+        glm::vec4 color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f),
+        bool inward = false
     )
     {
         std::unique_ptr<Mesh> mesh = std::make_unique<Mesh>();
@@ -232,6 +238,10 @@ public:
             }
         }
 
+        if (inward) {
+            FlipWinding(*mesh);
+        }
+
         return std::move(mesh);
     }
 
@@ -283,5 +293,18 @@ public:
         };
 
         return std::move(mesh);
+    }
+
+private:
+    static void FlipWinding(Mesh& mesh)
+    {
+        for (size_t i = 0; i + 2 < mesh.triangles.size(); i += 3)
+        {
+            std::swap(mesh.triangles[i + 1], mesh.triangles[i + 2]);
+        }
+        for (glm::vec3& n : mesh.normals)
+        {
+            n = -n;
+        }
     }
 };
