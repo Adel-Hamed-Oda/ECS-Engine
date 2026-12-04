@@ -86,6 +86,10 @@ void Renderer::SetupRendering()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    // Configure MSAA for smoother edges
+    glEnable(GL_MULTISAMPLE);
+    glEnable(GL_DEPTH_TEST);
+
     FT_Library ftLib = static_cast<FT_Library>(ft);
     if (!ftLib && FT_Init_FreeType(&ftLib) == 0)
     {
