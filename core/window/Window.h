@@ -48,6 +48,8 @@ public:
     void SetPosition(int x, int y);
     void SetSize(int width = -1, int height = -1);
     void SetTitle(const std::string& title);
+    void SetBackgroundColor(const glm::vec4& color);
+    void SetBackgroundColor(const glm::vec3& color);
     virtual void SetAsPrimaryWindow();
 
     Scene* GetScene() const;
@@ -69,6 +71,7 @@ protected:
     GLFWwindow* m_window = nullptr;
     Scene* m_scene = nullptr;
     Entity m_assignedCamera = NULL_ENTITY;
+    glm::vec4 m_clearColor = glm::vec4(0.1f, 0.1f, 0.1f, 1.0f);
 
     int GetId() const;
     glm::ivec2 GetFramebufferSize() const;

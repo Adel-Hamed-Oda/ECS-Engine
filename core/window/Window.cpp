@@ -183,6 +183,24 @@ void Window::SetTitle(const std::string& title) {
     if (m_window) glfwSetWindowTitle(m_window, title.c_str());
 }
 
+void Window::SetBackgroundColor(const glm::vec4& color) {
+    m_clearColor = color;
+    if (m_window && glad_glClearColor) {
+        GLFWwindow* previousContext = glfwGetCurrentContext();
+        if (previousContext != m_window) {
+            glfwMakeContextCurrent(m_window);
+        }
+        glClearColor(m_clearColor.r, m_clearColor.g, m_clearColor.b, m_clearColor.a);
+        if (previousContext != m_window) {
+            glfwMakeContextCurrent(previousContext);
+        }
+    }
+}
+
+void Window::SetBackgroundColor(const glm::vec3& color) {
+    SetBackgroundColor(glm::vec4(color, 1.0f));
+}
+
 void Window::SetAsPrimaryWindow() {
     auto it = std::find(AllWindows.begin(), AllWindows.end(), this);
     if (it != AllWindows.end()) {
@@ -234,6 +252,10 @@ void Window::Render() {
 
     if (glad_glViewport) {
         glViewport(0, 0, fbSize.x, fbSize.y);
+    }
+
+    if (glad_glClearColor) {
+        glClearColor(m_clearColor.r, m_clearColor.g, m_clearColor.b, m_clearColor.a);
     }
 
     if (glad_glClear) {
