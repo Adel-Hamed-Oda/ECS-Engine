@@ -15,6 +15,8 @@ class Renderer
 public:
     static constexpr int MAX_SHADOW_LIGHTS = 4;
     static constexpr unsigned int SHADOW_TEXTURE_UNIT_START = 3;
+    static constexpr int MAX_2D_SHADOW_LIGHTS = 4;
+    static constexpr unsigned int SHADOW_2D_TEXTURE_UNIT_START = 7;
 
     static void SetupRendering();
     static void ShutdownRendering();
@@ -27,7 +29,8 @@ public:
     );
 
     static int GetShadowMapIndex(const LightSource* lightSource);
-    static float GetShadowFarPlane();
+    static float GetShadowFarPlane(const LightSource* lightSource = nullptr);
+    static glm::mat4 GetLightSpaceMatrix(const LightSource* lightSource);
     static const Fog& GetActiveFog();
 
 private:
@@ -46,7 +49,7 @@ private:
     );
     static void EnsureShadowResources();
     static unsigned int GetShadowFBOForCurrentContext();
-    static void RenderShadowMaps(Registry& registry);
+    static void RenderShadowMaps(Registry& registry, const Transform& camTransform);
     static void BindShadowCubemaps();
     static void UnbindShadowCubemaps();
     static void Enable2DState();

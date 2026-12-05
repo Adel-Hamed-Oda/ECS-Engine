@@ -8,6 +8,7 @@
 
 #include "WorldspaceMaterial.h"
 #include "core/rendering/Renderer.h"
+#include "core/inbuilt/components/PointLight.h"
 #include "core/rendering/texture/Texture.h"
 #include "core/asset_management/FileReader.h"
 #include "core/FallBacks.h"
@@ -127,9 +128,16 @@ private:
 			);
 		}
 
+		for (int s = 0; s < Renderer::MAX_2D_SHADOW_LIGHTS; ++s)
+		{
+			shader->setInt(
+				"dirSpotShadowMaps[" + std::to_string(s) + "]",
+				static_cast<int>(Renderer::SHADOW_2D_TEXTURE_UNIT_START + s)
+			);
+		}
+
 		const int maxLights = 16;
 		const int lightCount = static_cast<int>(std::min(lights.size(), static_cast<std::size_t>(maxLights)));
-		const float farPlane = Renderer::GetShadowFarPlane();
 
 		for (int i = 0; i < lightCount; ++i)
 		{
@@ -137,14 +145,18 @@ private:
 			if (!light || !light->lightSource) continue;
 
 			const int shadowIndex = Renderer::GetShadowMapIndex(light->lightSource);
+			const int maxAllowed = (dynamic_cast<const PointLight*>(light->lightSource) != nullptr)
+				? Renderer::MAX_SHADOW_LIGHTS
+				: Renderer::MAX_2D_SHADOW_LIGHTS;
 			const bool castsShadows = light->lightSource->cast_shadows
 				&& shadowIndex >= 0
-				&& shadowIndex < Renderer::MAX_SHADOW_LIGHTS;
+				&& shadowIndex < maxAllowed;
 
 			const std::string prefix = "lights[" + std::to_string(i) + "].";
 			shader->setBool(prefix + "castShadows", castsShadows);
 			shader->setInt(prefix + "shadowMapIndex", castsShadows ? shadowIndex : -1);
-			shader->setFloat(prefix + "shadowFarPlane", farPlane);
+			shader->setFloat(prefix + "shadowFarPlane", Renderer::GetShadowFarPlane(light->lightSource));
+			shader->setMat4(prefix + "lightSpaceMatrix", Renderer::GetLightSpaceMatrix(light->lightSource));
 		}
 	}
 
@@ -180,12 +192,18 @@ private:
 	inline static const std::string BuiltinDefaultFragmentShader = R"(
 		#version 330 core
 		struct Light {
+			int type;
 			vec3 position;
+			vec3 direction;
 			vec3 color;
 			float intensity;
+			float range;
+			float innerCutoff;
+			float outerCutoff;
 			bool castShadows;
 			int shadowMapIndex;
 			float shadowFarPlane;
+			mat4 lightSpaceMatrix;
 		};
 
 		struct Material {
@@ -222,6 +240,7 @@ private:
 		uniform Material material;
 		uniform Fog fog;
 		uniform samplerCube shadowMaps[4];
+		uniform sampler2D dirSpotShadowMaps[4];
 
 		float SampleShadowCubemap(int index, vec3 dir) {
 			if (index == 0) return texture(shadowMaps[0], dir).r;
@@ -229,6 +248,22 @@ private:
 			if (index == 2) return texture(shadowMaps[2], dir).r;
 			if (index == 3) return texture(shadowMaps[3], dir).r;
 			return 1.0;
+		}
+
+		float SampleDirSpotShadowMap(int index, vec2 uv) {
+			if (index == 0) return texture(dirSpotShadowMaps[0], uv).r;
+			if (index == 1) return texture(dirSpotShadowMaps[1], uv).r;
+			if (index == 2) return texture(dirSpotShadowMaps[2], uv).r;
+			if (index == 3) return texture(dirSpotShadowMaps[3], uv).r;
+			return 1.0;
+		}
+
+		vec2 GetDirSpotTexelSize(int index) {
+			if (index == 0) return 1.0 / vec2(textureSize(dirSpotShadowMaps[0], 0));
+			if (index == 1) return 1.0 / vec2(textureSize(dirSpotShadowMaps[1], 0));
+			if (index == 2) return 1.0 / vec2(textureSize(dirSpotShadowMaps[2], 0));
+			if (index == 3) return 1.0 / vec2(textureSize(dirSpotShadowMaps[3], 0));
+			return vec2(1.0 / 1024.0);
 		}
 
 		float CalculatePointShadow(int shadowIndex, vec3 fragPos, vec3 lightPos, vec3 normal, float farPlane) {
@@ -263,6 +298,29 @@ private:
 			return shadow / float(samples);
 		}
 
+		float CalculateDirSpotShadow(int shadowIndex, mat4 lightSpaceMatrix, vec3 fragPos, vec3 normal, vec3 lightDir) {
+			vec4 fragPosLightSpace = lightSpaceMatrix * vec4(fragPos, 1.0);
+			vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+			projCoords = projCoords * 0.5 + 0.5;
+
+			if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0) {
+				return 0.0;
+			}
+
+			float bias = mix(0.005, 0.0005, max(dot(normal, lightDir), 0.0));
+			vec2 texelSize = GetDirSpotTexelSize(shadowIndex);
+
+			float shadow = 0.0;
+			for (int x = -1; x <= 1; ++x) {
+				for (int y = -1; y <= 1; ++y) {
+					float closestDepth = SampleDirSpotShadowMap(shadowIndex, projCoords.xy + vec2(x, y) * texelSize);
+					shadow += smoothstep(closestDepth + bias * 0.5, closestDepth + bias * 1.5, projCoords.z);
+				}
+			}
+
+			return shadow / 9.0;
+		}
+
 		void main() {
 			vec4 albedo = material.baseColor * VertexColor;
 			if (material.hasTexture) {
@@ -289,7 +347,28 @@ private:
 
 			int count = min(numLights, 16);
 			for (int i = 0; i < count; ++i) {
-				vec3 lightDir = normalize(lights[i].position - FragPos);
+				vec3 lightDir;
+				float attenuation = 1.0;
+
+				if (lights[i].type == 1) {
+					lightDir = normalize(-lights[i].direction);
+				} else {
+					vec3 toLight = lights[i].position - FragPos;
+					float dist = length(toLight);
+					lightDir = (dist > 0.0001) ? (toLight / dist) : vec3(0.0, 1.0, 0.0);
+
+					float dRatio = clamp(dist / max(lights[i].range, 0.001), 0.0, 1.0);
+					float smoothWindow = pow(1.0 - pow(dRatio, 4.0), 2.0);
+					attenuation = smoothWindow / (1.0 + 0.09 * dist + 0.032 * dist * dist);
+
+					if (lights[i].type == 2) {
+						float theta = dot(-lightDir, normalize(lights[i].direction));
+						float epsilon = max(lights[i].innerCutoff - lights[i].outerCutoff, 0.0001);
+						float spotFactor = clamp((theta - lights[i].outerCutoff) / epsilon, 0.0, 1.0);
+						attenuation *= spotFactor;
+					}
+				}
+
 				vec3 lightRadiance = lights[i].color * lights[i].intensity;
 
 				float diff = max(dot(norm, lightDir), 0.0);
@@ -302,16 +381,26 @@ private:
 
 				float shadow = 0.0;
 				if (material.receive_shadows && lights[i].castShadows && lights[i].shadowMapIndex >= 0) {
-					shadow = CalculatePointShadow(
-						lights[i].shadowMapIndex,
-						FragPos,
-						lights[i].position,
-						norm,
-						lights[i].shadowFarPlane
-					);
+					if (lights[i].type == 0) {
+						shadow = CalculatePointShadow(
+							lights[i].shadowMapIndex,
+							FragPos,
+							lights[i].position,
+							norm,
+							lights[i].shadowFarPlane
+						);
+					} else {
+						shadow = CalculateDirSpotShadow(
+							lights[i].shadowMapIndex,
+							lights[i].lightSpaceMatrix,
+							FragPos,
+							norm,
+							lightDir
+						);
+					}
 				}
 
-				lighting += (1.0 - shadow) * (diffuse + specular);
+				lighting += (1.0 - shadow) * attenuation * (diffuse + specular);
 			}
 
 			if (fog.enabled) {

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -15,6 +16,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "core/inbuilt/components/LightSource.h"
+#include "core/inbuilt/components/PointLight.h"
+#include "core/inbuilt/components/DirectionalLight.h"
+#include "core/inbuilt/components/SpotLight.h"
 #include "core/inbuilt/components/Transform.h"
 #include "core/inbuilt/components/Transform2D.h"
 #include "core/inbuilt/components/Camera.h"
@@ -34,13 +38,48 @@ constexpr float SHADOW_NEAR_PLANE = 0.1f;
 constexpr float SHADOW_FAR_PLANE = 100.0f;
 
 std::array<unsigned int, Renderer::MAX_SHADOW_LIGHTS> g_shadowCubemaps = {};
+std::array<unsigned int, Renderer::MAX_2D_SHADOW_LIGHTS> g_dirSpotShadowMaps = {};
 std::unordered_map<GLFWwindow*, unsigned int> g_shadowFBOs;
-std::unordered_map<const LightSource*, int> g_lightShadowIndices;
+std::unordered_map<const LightSource*, int> g_pointShadowIndices;
+std::unordered_map<const LightSource*, int> g_dirSpotShadowIndices;
+std::unordered_map<const LightSource*, float> g_pointShadowFarPlanes;
+std::unordered_map<const LightSource*, glm::mat4> g_lightSpaceMatrices;
 std::unique_ptr<Shader> g_shadowDepthShader;
+std::unique_ptr<Shader> g_dirSpotShadowDepthShader;
 
 std::shared_ptr<UnlitMaterial> g_skyboxMaterial;
 std::unordered_map<GLFWwindow*, std::unique_ptr<MeshRenderer>> g_skyboxRenderers;
 Fog g_activeFog(glm::vec3(0.0f), 0.0f, false);
+
+glm::mat4 SafeLookAt(const glm::vec3& eye, const glm::vec3& target)
+{
+    glm::vec3 dir = target - eye;
+    const float len = glm::length(dir);
+    if (len < 0.0001f)
+    {
+        return glm::lookAt(eye, eye + glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+    dir /= len;
+    const glm::vec3 up = (std::abs(dir.y) > 0.99f) ? glm::vec3(0.0f, 0.0f, -1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+    return glm::lookAt(eye, target, up);
+}
+
+const std::string g_dirSpotShadowDepthVertShader = R"(
+    #version 330 core
+    layout (location = 0) in vec3 aPos;
+
+    uniform mat4 model;
+    uniform mat4 lightSpaceMatrix;
+
+    void main() {
+        gl_Position = lightSpaceMatrix * model * vec4(aPos, 1.0);
+    }
+)";
+
+const std::string g_dirSpotShadowDepthFragShader = R"(
+    #version 330 core
+    void main() {}
+)";
 
 const std::string g_shadowDepthVertShader = R"(
     #version 330 core
@@ -101,7 +140,11 @@ void Renderer::ShutdownRendering()
     g_skyboxRenderers.clear();
     g_skyboxMaterial.reset();
     g_shadowDepthShader.reset();
-    g_lightShadowIndices.clear();
+    g_dirSpotShadowDepthShader.reset();
+    g_pointShadowIndices.clear();
+    g_dirSpotShadowIndices.clear();
+    g_pointShadowFarPlanes.clear();
+    g_lightSpaceMatrices.clear();
 
     if (glad_glDeleteTextures)
     {
@@ -111,6 +154,14 @@ void Renderer::ShutdownRendering()
             {
                 glDeleteTextures(1, &cubemapID);
                 cubemapID = 0;
+            }
+        }
+        for (unsigned int& texID : g_dirSpotShadowMaps)
+        {
+            if (texID != 0)
+            {
+                glDeleteTextures(1, &texID);
+                texID = 0;
             }
         }
     }
@@ -152,14 +203,28 @@ void Renderer::RenderScene(
         : Fog(glm::vec3(0.0f), 0.0f, false);
     const glm::mat4 viewProj = cam.GetViewProjMatrix(&camTransform, aspectRatio);
 
-    registry.ForEach<Transform, LightSource>([&](Entity, Transform& transform, LightSource& lightSource) {
+    registry.ForEach<Transform, PointLight>([&](Entity, Transform& transform, PointLight& lightSource) {
         Light* light = new Light();
         light->lightSource = &lightSource;
         light->transform = &transform;
         lights.push_back(light);
     });
 
-    RenderShadowMaps(registry);
+    registry.ForEach<Transform, SpotLight>([&](Entity, Transform& transform, SpotLight& lightSource) {
+        Light* light = new Light();
+        light->lightSource = &lightSource;
+        light->transform = &transform;
+        lights.push_back(light);
+    });
+
+    registry.ForEach<Transform, DirectionalLight>([&](Entity, Transform& transform, DirectionalLight& lightSource) {
+        Light* light = new Light();
+        light->lightSource = &lightSource;
+        light->transform = &transform;
+        lights.push_back(light);
+    });
+
+    RenderShadowMaps(registry, camTransform);
 
     g_activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
     RenderSkybox(cam, camTransform, viewProj);
@@ -225,14 +290,35 @@ int Renderer::GetShadowMapIndex(const LightSource* lightSource)
 {
     if (!lightSource || !lightSource->cast_shadows) return -1;
 
-    auto it = g_lightShadowIndices.find(lightSource);
-    if (it == g_lightShadowIndices.end()) return -1;
-    return it->second;
+    if (dynamic_cast<const PointLight*>(lightSource) != nullptr)
+    {
+        auto it = g_pointShadowIndices.find(lightSource);
+        return (it != g_pointShadowIndices.end()) ? it->second : -1;
+    }
+
+    auto it = g_dirSpotShadowIndices.find(lightSource);
+    return (it != g_dirSpotShadowIndices.end()) ? it->second : -1;
 }
 
-float Renderer::GetShadowFarPlane()
+float Renderer::GetShadowFarPlane(const LightSource* lightSource)
 {
+    if (dynamic_cast<const PointLight*>(lightSource) != nullptr)
+    {
+        auto it = g_pointShadowFarPlanes.find(lightSource);
+        if (it != g_pointShadowFarPlanes.end())
+        {
+            return it->second;
+        }
+    }
     return SHADOW_FAR_PLANE;
+}
+
+glm::mat4 Renderer::GetLightSpaceMatrix(const LightSource* lightSource)
+{
+    if (!lightSource) return glm::mat4(1.0f);
+
+    auto it = g_lightSpaceMatrices.find(lightSource);
+    return (it != g_lightSpaceMatrices.end()) ? it->second : glm::mat4(1.0f);
 }
 
 const Fog& Renderer::GetActiveFog()
@@ -327,9 +413,40 @@ void Renderer::EnsureShadowResources()
         glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
     }
 
+    const float borderColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    for (unsigned int& texID : g_dirSpotShadowMaps)
+    {
+        if (texID != 0) continue;
+
+        glGenTextures(1, &texID);
+        glBindTexture(GL_TEXTURE_2D, texID);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_DEPTH_COMPONENT24,
+            SHADOW_MAP_SIZE,
+            SHADOW_MAP_SIZE,
+            0,
+            GL_DEPTH_COMPONENT,
+            GL_FLOAT,
+            nullptr
+        );
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+        glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
     if (!g_shadowDepthShader || !g_shadowDepthShader->IsValid())
     {
         g_shadowDepthShader = std::make_unique<Shader>(g_shadowDepthVertShader, g_shadowDepthFragShader);
+    }
+
+    if (!g_dirSpotShadowDepthShader || !g_dirSpotShadowDepthShader->IsValid())
+    {
+        g_dirSpotShadowDepthShader = std::make_unique<Shader>(g_dirSpotShadowDepthVertShader, g_dirSpotShadowDepthFragShader);
     }
 }
 
@@ -357,28 +474,45 @@ unsigned int Renderer::GetShadowFBOForCurrentContext()
     return fbo;
 }
 
-void Renderer::RenderShadowMaps(Registry& registry)
+void Renderer::RenderShadowMaps(Registry& registry, const Transform& camTransform)
 {
-    g_lightShadowIndices.clear();
+    g_pointShadowIndices.clear();
+    g_dirSpotShadowIndices.clear();
+    g_pointShadowFarPlanes.clear();
+    g_lightSpaceMatrices.clear();
     if (!glad_glBindFramebuffer) return;
 
     EnsureShadowResources();
 
-    std::array<const Light*, MAX_SHADOW_LIGHTS> shadowLights = {};
-    int shadowCount = 0;
+    std::array<const Light*, MAX_SHADOW_LIGHTS> pointShadowLights = {};
+    int pointShadowCount = 0;
+
+    std::array<const Light*, MAX_2D_SHADOW_LIGHTS> dirSpotShadowLights = {};
+    int dirSpotShadowCount = 0;
+
     for (const Light* light : lights)
     {
-        if (!light || !light->transform || !light->lightSource) continue;
+        if (!light || !light->transform || !light->lightSource || !light->lightSource->cast_shadows) continue;
 
-        if (light->lightSource->cast_shadows && shadowCount < MAX_SHADOW_LIGHTS)
+        if (const auto* pointLight = dynamic_cast<const PointLight*>(light->lightSource))
         {
-            g_lightShadowIndices[light->lightSource] = shadowCount;
-            shadowLights[static_cast<std::size_t>(shadowCount)] = light;
-            ++shadowCount;
+            if (pointShadowCount < MAX_SHADOW_LIGHTS)
+            {
+                g_pointShadowIndices[light->lightSource] = pointShadowCount;
+                g_pointShadowFarPlanes[light->lightSource] = std::max(1.0f, pointLight->range);
+                pointShadowLights[static_cast<std::size_t>(pointShadowCount)] = light;
+                ++pointShadowCount;
+            }
+        }
+        else if (dirSpotShadowCount < MAX_2D_SHADOW_LIGHTS)
+        {
+            g_dirSpotShadowIndices[light->lightSource] = dirSpotShadowCount;
+            dirSpotShadowLights[static_cast<std::size_t>(dirSpotShadowCount)] = light;
+            ++dirSpotShadowCount;
         }
     }
 
-    if (shadowCount == 0 || !g_shadowDepthShader || !g_shadowDepthShader->IsValid())
+    if (pointShadowCount == 0 && dirSpotShadowCount == 0)
     {
         return;
     }
@@ -397,49 +531,103 @@ void Renderer::RenderShadowMaps(Registry& registry)
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
 
-    g_shadowDepthShader->use();
-    const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, SHADOW_NEAR_PLANE, SHADOW_FAR_PLANE);
+    auto drawShadowCasters = [&](const Shader* depthShader) {
+        registry.ForEach<Transform, MeshRenderer>([&](Entity, Transform& transform, MeshRenderer& meshRenderer) {
+            if (dynamic_cast<const UnlitMaterial*>(meshRenderer.material.get()) != nullptr)
+            {
+                return;
+            }
+            depthShader->setMat4("model", transform.GetModelMatrix());
+            meshRenderer.DrawGeometry();
+        });
+    };
 
-    for (int s = 0; s < shadowCount; ++s)
+    if (pointShadowCount > 0 && g_shadowDepthShader && g_shadowDepthShader->IsValid())
     {
-        const Light* light = shadowLights[static_cast<std::size_t>(s)];
-        const unsigned int cubemapID = g_shadowCubemaps[static_cast<std::size_t>(s)];
-        if (!light || cubemapID == 0) continue;
+        g_shadowDepthShader->use();
 
-        const glm::vec3 lightPos = light->transform->GetWorldPosition();
-        const std::array<glm::mat4, 6> shadowTransforms = {
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-            shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
-        };
-
-        g_shadowDepthShader->setVec3("lightPos", lightPos);
-        g_shadowDepthShader->setFloat("farPlane", SHADOW_FAR_PLANE);
-
-        for (unsigned int face = 0; face < 6; ++face)
+        for (int s = 0; s < pointShadowCount; ++s)
         {
+            const Light* light = pointShadowLights[static_cast<std::size_t>(s)];
+            const unsigned int cubemapID = g_shadowCubemaps[static_cast<std::size_t>(s)];
+            if (!light || cubemapID == 0) continue;
+
+            const float farPlane = GetShadowFarPlane(light->lightSource);
+            const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, SHADOW_NEAR_PLANE, farPlane);
+            const glm::vec3 lightPos = light->transform->GetWorldPosition();
+            const std::array<glm::mat4, 6> shadowTransforms = {
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+                shadowProj * glm::lookAt(lightPos, lightPos + glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
+            };
+
+            g_shadowDepthShader->setVec3("lightPos", lightPos);
+            g_shadowDepthShader->setFloat("farPlane", farPlane);
+
+            for (unsigned int face = 0; face < 6; ++face)
+            {
+                glFramebufferTexture2D(
+                    GL_FRAMEBUFFER,
+                    GL_DEPTH_ATTACHMENT,
+                    GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                    cubemapID,
+                    0
+                );
+                glClear(GL_DEPTH_BUFFER_BIT);
+
+                g_shadowDepthShader->setMat4("lightSpaceMatrix", shadowTransforms[face]);
+                drawShadowCasters(g_shadowDepthShader.get());
+            }
+        }
+    }
+
+    if (dirSpotShadowCount > 0 && g_dirSpotShadowDepthShader && g_dirSpotShadowDepthShader->IsValid())
+    {
+        g_dirSpotShadowDepthShader->use();
+
+        for (int s = 0; s < dirSpotShadowCount; ++s)
+        {
+            const Light* light = dirSpotShadowLights[static_cast<std::size_t>(s)];
+            const unsigned int texID = g_dirSpotShadowMaps[static_cast<std::size_t>(s)];
+            if (!light || texID == 0) continue;
+
+            glm::mat4 lightSpaceMatrix(1.0f);
+            const glm::vec3 lightDir = glm::normalize(light->transform->Forward());
+
+            if (const auto* dirLight = dynamic_cast<const DirectionalLight*>(light->lightSource))
+            {
+                const float d = std::max(1.0f, dirLight->shadowDistance);
+                const glm::vec3 focus = camTransform.GetWorldPosition();
+                const glm::mat4 lightView = SafeLookAt(focus - lightDir * d, focus);
+                const glm::mat4 lightProj = glm::ortho(-d, d, -d, d, 0.1f, d * 2.5f);
+                lightSpaceMatrix = lightProj * lightView;
+            }
+            else if (const auto* spotLight = dynamic_cast<const SpotLight*>(light->lightSource))
+            {
+                const glm::vec3 lightPos = light->transform->GetWorldPosition();
+                const float fovDeg = std::clamp(spotLight->spotAngle, 1.0f, 179.0f);
+                const float farPlane = std::max(1.0f, spotLight->range);
+                const glm::mat4 lightView = SafeLookAt(lightPos, lightPos + lightDir);
+                const glm::mat4 lightProj = glm::perspective(glm::radians(fovDeg), 1.0f, SHADOW_NEAR_PLANE, farPlane);
+                lightSpaceMatrix = lightProj * lightView;
+            }
+
+            g_lightSpaceMatrices[light->lightSource] = lightSpaceMatrix;
+
             glFramebufferTexture2D(
                 GL_FRAMEBUFFER,
                 GL_DEPTH_ATTACHMENT,
-                GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
-                cubemapID,
+                GL_TEXTURE_2D,
+                texID,
                 0
             );
             glClear(GL_DEPTH_BUFFER_BIT);
 
-            g_shadowDepthShader->setMat4("lightSpaceMatrix", shadowTransforms[face]);
-
-            registry.ForEach<Transform, MeshRenderer>([&](Entity, Transform& transform, MeshRenderer& meshRenderer) {
-                if (dynamic_cast<const UnlitMaterial*>(meshRenderer.material.get()) != nullptr)
-                {
-                    return;
-                }
-                g_shadowDepthShader->setMat4("model", transform.GetModelMatrix());
-                meshRenderer.DrawGeometry();
-            });
+            g_dirSpotShadowDepthShader->setMat4("lightSpaceMatrix", lightSpaceMatrix);
+            drawShadowCasters(g_dirSpotShadowDepthShader.get());
         }
     }
 
@@ -463,6 +651,16 @@ void Renderer::BindShadowCubemaps()
             );
         }
     }
+
+    for (int i = 0; i < MAX_2D_SHADOW_LIGHTS; ++i)
+    {
+        const unsigned int texID = g_dirSpotShadowMaps[static_cast<std::size_t>(i)];
+        if (texID != 0)
+        {
+            glActiveTexture(GL_TEXTURE0 + SHADOW_2D_TEXTURE_UNIT_START + static_cast<unsigned int>(i));
+            glBindTexture(GL_TEXTURE_2D, texID);
+        }
+    }
 }
 
 void Renderer::UnbindShadowCubemaps()
@@ -472,6 +670,12 @@ void Renderer::UnbindShadowCubemaps()
         Texture::UnbindCubemap(
             SHADOW_TEXTURE_UNIT_START + static_cast<unsigned int>(i)
         );
+    }
+
+    for (int i = 0; i < MAX_2D_SHADOW_LIGHTS; ++i)
+    {
+        glActiveTexture(GL_TEXTURE0 + SHADOW_2D_TEXTURE_UNIT_START + static_cast<unsigned int>(i));
+        glBindTexture(GL_TEXTURE_2D, 0);
     }
 }
 
