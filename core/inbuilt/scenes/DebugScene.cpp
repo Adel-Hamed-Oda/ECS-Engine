@@ -54,7 +54,7 @@ Scene* CreateDebugScene(const std::string& name) {
         return existing;
     }
 
-    Scene* scene = new Scene(name);
+    Scene* scene = new Scene(name, true);
     if (name == "DebugScene") {
         s_inbuiltDebugScene = scene;
     }

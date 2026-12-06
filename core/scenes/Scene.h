@@ -29,7 +29,7 @@ public:
     static Scene* Get(const std::string& name);
     static const std::vector<Scene*>& GetAllScenes();
 
-    Scene(const std::string& name = "");
+    Scene(const std::string& name = "", bool raw = false);
     virtual ~Scene();
 
     void Load();
@@ -39,6 +39,7 @@ public:
 
     const std::string& GetName() const;
     SceneState GetState() const;
+    bool IsRaw() const;
     glm::ivec2 GetViewportSize(glm::ivec2 fallback = glm::ivec2(0, 0)) const;
     Registry& GetRegistry();
 
@@ -77,6 +78,10 @@ public:
 private:
     std::string name;
     SceneState state = SceneState::Unloaded;
+    bool raw = false;
+    bool defaultSystemsLoaded = false;
+
+    void LoadDefaultSystems();
 
     Registry registry; // entites, components
     std::vector<std::unique_ptr<ISystem>> systems[SystemTypeCount]; // systems

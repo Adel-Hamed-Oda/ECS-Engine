@@ -15,6 +15,7 @@ class Window
 {
     friend class Engine;
     friend class Scene;
+    friend class ButtonSystem;
 
 public:
     Event<Window> onWindowClose;

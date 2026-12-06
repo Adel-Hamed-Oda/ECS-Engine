@@ -1,4 +1,5 @@
 #include "core/scenes/Scene.h"
+#include "core/inbuilt/systems/ButtonSystem.h"
 #include "core/window/Window.h"
 #include <algorithm>
 #include <vector>
@@ -16,8 +17,11 @@ const std::vector<Scene*>& Scene::GetAllScenes() {
     return scenes;
 }
 
-Scene::Scene(const std::string& name) : name(name) {
+Scene::Scene(const std::string& name, bool raw) : name(name), raw(raw) {
     scenes.push_back(this);
+    if (!raw) {
+        LoadDefaultSystems();
+    }
 }
 
 Scene::~Scene() {
@@ -35,6 +39,9 @@ Scene::~Scene() {
 
 void Scene::Load() {
     if (state == SceneState::Unloaded) {
+        if (!raw && !defaultSystemsLoaded) {
+            LoadDefaultSystems();
+        }
         onLoad.Invoke();
         state = SceneState::Loaded;
     }
@@ -48,22 +55,33 @@ void Scene::Unload() {
     for (auto& systemList : systems) {
         systemList.clear();
     }
+    defaultSystemsLoaded = false;
     state = SceneState::Unloaded;
 }
 
 void Scene::Update() {
     // If the scene is already active, just apply the update systems
     // otherwise the start systems will be applied first, and then the update systems
-    if (state == SceneState::Active) {
-        for (auto& system : systems[static_cast<int>(SystemType::Update)]) {
-            system->apply(registry);
+    const auto& updateSystems = systems[static_cast<int>(SystemType::Update)];
+    for (size_t i = 0; i < updateSystems.size(); ++i) {
+        updateSystems[i]->apply(registry);
+        if (state == SceneState::Unloaded) {
+            return;
         }
-        return;
     }
-    for (auto& system : systems[static_cast<int>(SystemType::Update)]) {
-        system->apply(registry);
+    if (state != SceneState::Active) {
+        state = SceneState::Active;
     }
-    state = SceneState::Active;
+}
+
+void Scene::LoadDefaultSystems() {
+    if (defaultSystemsLoaded) return;
+    AddSystem<ButtonSystem>(SystemType::Update, this);
+    defaultSystemsLoaded = true;
+}
+
+bool Scene::IsRaw() const {
+    return raw;
 }
 
 const std::string& Scene::GetName() const {
