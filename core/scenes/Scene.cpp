@@ -1,5 +1,10 @@
 #include "core/scenes/Scene.h"
 #include "core/inbuilt/systems/ButtonSystem.h"
+#include "core/inbuilt/systems/LightCollectionSystem.h"
+#include "core/inbuilt/systems/ScreenSpaceRenderSystem.h"
+#include "core/inbuilt/systems/ShadowMapSystem.h"
+#include "core/inbuilt/systems/SkyboxRenderSystem.h"
+#include "core/inbuilt/systems/WorldSpaceRenderSystem.h"
 #include "core/window/Window.h"
 #include <algorithm>
 #include <vector>
@@ -74,9 +79,24 @@ void Scene::Update() {
     }
 }
 
+void Scene::Render() {
+    const auto& renderSystems = systems[static_cast<int>(SystemType::Render)];
+    for (size_t i = 0; i < renderSystems.size(); ++i) {
+        renderSystems[i]->apply(registry);
+        if (state == SceneState::Unloaded) {
+            return;
+        }
+    }
+}
+
 void Scene::LoadDefaultSystems() {
     if (defaultSystemsLoaded) return;
     AddSystem<ButtonSystem>(SystemType::Update, this);
+    AddSystem<LightCollectionSystem>(SystemType::Render);
+    AddSystem<ShadowMapSystem>(SystemType::Render);
+    AddSystem<SkyboxRenderSystem>(SystemType::Render);
+    AddSystem<WorldSpaceRenderSystem>(SystemType::Render);
+    AddSystem<ScreenSpaceRenderSystem>(SystemType::Render);
     defaultSystemsLoaded = true;
 }
 

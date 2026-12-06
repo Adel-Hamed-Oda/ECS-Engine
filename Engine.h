@@ -23,6 +23,11 @@
 #include "core/inbuilt/components/Button.h"
 #include "core/inbuilt/components/AudioSource.h"
 #include "core/inbuilt/systems/ButtonSystem.h"
+#include "core/inbuilt/systems/LightCollectionSystem.h"
+#include "core/inbuilt/systems/ShadowMapSystem.h"
+#include "core/inbuilt/systems/SkyboxRenderSystem.h"
+#include "core/inbuilt/systems/WorldSpaceRenderSystem.h"
+#include "core/inbuilt/systems/ScreenSpaceRenderSystem.h"
 #include "core/inbuilt/scenes/DebugScene.h"
 
 #include "core/rendering/material/Material.h"

@@ -237,6 +237,7 @@ Scene* CreateDebugScene(const std::string& name) {
         scene->AddSystem<System<DebugSceneData>>(SystemType::Update, [updateScene](Entity, DebugSceneData& d) {
             updateScene(d);
         });
+        scene->AddSystem<ScreenSpaceRenderSystem>(SystemType::Render);
     });
 
     return scene;

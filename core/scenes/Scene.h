@@ -36,6 +36,7 @@ public:
     void Unload();
 
     void Update();
+    void Render();
 
     const std::string& GetName() const;
     SceneState GetState() const;
