@@ -1,5 +1,6 @@
 #include "core/scenes/Scene.h"
 #include "core/inbuilt/systems/ButtonSystem.h"
+#include "core/inbuilt/systems/Collider3DHandler.h"
 #include "core/inbuilt/systems/LightCollectionSystem.h"
 #include "core/inbuilt/systems/ScreenSpaceRenderSystem.h"
 #include "core/inbuilt/systems/ShadowMapSystem.h"
@@ -77,6 +78,14 @@ void Scene::Update() {
     if (state != SceneState::Active) {
         state = SceneState::Active;
     }
+
+    const auto& lateUpdateSystems = systems[static_cast<int>(SystemType::LateUpdate)];
+    for (size_t i = 0; i < lateUpdateSystems.size(); ++i) {
+        lateUpdateSystems[i]->apply(registry);
+        if (state == SceneState::Unloaded) {
+            return;
+        }
+    }
 }
 
 void Scene::Render() {
@@ -92,6 +101,7 @@ void Scene::Render() {
 void Scene::LoadDefaultSystems() {
     if (defaultSystemsLoaded) return;
     AddSystem<ButtonSystem>(SystemType::Update, this);
+    AddSystem<Collider3DHandler>(SystemType::LateUpdate, this);
     AddSystem<LightCollectionSystem>(SystemType::Render);
     AddSystem<ShadowMapSystem>(SystemType::Render);
     AddSystem<SkyboxRenderSystem>(SystemType::Render);

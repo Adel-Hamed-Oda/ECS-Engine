@@ -9,9 +9,10 @@
 enum class SystemType {
     Start = 0,
     Update = 1,
-    Render = 2
+    LateUpdate = 2,
+    Render = 3
 };
-inline constexpr int SystemTypeCount = 3; // Update this if more system types are added
+inline constexpr int SystemTypeCount = 4; // Update this if more system types are added
 
 class ISystem {
 public:
