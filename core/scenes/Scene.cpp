@@ -1,6 +1,7 @@
 #include "core/scenes/Scene.h"
 #include "core/inbuilt/systems/ButtonSystem.h"
 #include "core/inbuilt/systems/Collider3DHandler.h"
+#include "core/inbuilt/systems/PhysicsSystem.h"
 #include "core/inbuilt/systems/LightCollectionSystem.h"
 #include "core/inbuilt/systems/ScreenSpaceRenderSystem.h"
 #include "core/inbuilt/systems/ShadowMapSystem.h"
@@ -101,6 +102,7 @@ void Scene::Render() {
 void Scene::LoadDefaultSystems() {
     if (defaultSystemsLoaded) return;
     AddSystem<ButtonSystem>(SystemType::Update, this);
+    AddSystem<PhysicsSystem>(SystemType::Update);
     AddSystem<Collider3DHandler>(SystemType::LateUpdate, this);
     AddSystem<LightCollectionSystem>(SystemType::Render);
     AddSystem<ShadowMapSystem>(SystemType::Render);

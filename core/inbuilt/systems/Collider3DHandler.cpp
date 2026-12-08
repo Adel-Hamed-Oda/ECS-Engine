@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/inbuilt/components/BoxCollider3D.h"
+#include "core/inbuilt/components/RigidBody.h"
 #include "core/inbuilt/components/SphereCollider3D.h"
 #include "core/inbuilt/components/Transform.h"
 #include "core/scenes/Scene.h"
@@ -93,14 +94,25 @@ void Collider3DHandler::apply(Registry& registry) {
             currentCollisions.insert(MakePairKey(a.entity, b.entity));
 
             if (!isTriggerPair) {
+                auto cancelVerticalVelocity = [&](Entity ent, float pushY) {
+                    if (!registry.HasComponent<RigidBody>(ent)) return;
+                    RigidBody& rb = registry.GetComponent<RigidBody>(ent);
+                    if (pushY > 0.0f && rb.velocity.y < 0.0f) rb.velocity.y = 0.0f;
+                    else if (pushY < 0.0f && rb.velocity.y > 0.0f) rb.velocity.y = 0.0f;
+                };
+
                 if (!a.collider->isStatic && b.collider->isStatic) {
                     a.transform->position += mtv;
+                    cancelVerticalVelocity(a.entity, mtv.y);
                 } else if (a.collider->isStatic && !b.collider->isStatic) {
                     b.transform->position -= mtv;
+                    cancelVerticalVelocity(b.entity, -mtv.y);
                 } else {
                     const glm::vec3 halfMtv = mtv * 0.5f;
                     a.transform->position += halfMtv;
                     b.transform->position -= halfMtv;
+                    cancelVerticalVelocity(a.entity, halfMtv.y);
+                    cancelVerticalVelocity(b.entity, -halfMtv.y);
                 }
             }
         }
