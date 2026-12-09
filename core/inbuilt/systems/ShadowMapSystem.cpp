@@ -214,6 +214,18 @@ void ShadowMapSystem::ShutdownResources() {
     g_shadowFBOs.clear();
 }
 
+void ShadowMapSystem::DestroyWindowResources(void* glfwWindow) {
+    if (!glfwWindow) return;
+    GLFWwindow* win = static_cast<GLFWwindow*>(glfwWindow);
+    auto it = g_shadowFBOs.find(win);
+    if (it != g_shadowFBOs.end()) {
+        if (it->second != 0 && glad_glDeleteFramebuffers) {
+            glDeleteFramebuffers(1, &it->second);
+        }
+        g_shadowFBOs.erase(it);
+    }
+}
+
 void ShadowMapSystem::apply(Registry& registry) {
     ClearFrameState();
     if (!glad_glBindFramebuffer) return;

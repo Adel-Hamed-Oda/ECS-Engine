@@ -22,6 +22,11 @@ public:
 
     static Window* GetPrimaryWindow(); // used to ensure scenes don't load on empty contexts
     static Window* Get(int id);
+    static Window* Get(const std::string& title);
+    static std::vector<Window*> GetOpenWindows();
+    static bool Close(int id);
+    static bool Close(const std::string& title);
+    static void CloseAll();
 
     Window(
         const char* title = "New window",
@@ -40,7 +45,12 @@ public:
     virtual ~Window();
 
     virtual void Close();
+    void RequestClose();
+    void CancelClose();
+    bool ShouldClose() const;
     bool IsOpen() const;
+    bool IsDebugWindow() const;
+    int GetId() const;
 
     glm::ivec2 GetPosition() const;
     glm::ivec2 GetSize() const;
@@ -74,7 +84,6 @@ protected:
     Entity m_assignedCamera = NULL_ENTITY;
     glm::vec4 m_clearColor = glm::vec4(0.1f, 0.1f, 0.1f, 1.0f);
 
-    int GetId() const;
     glm::ivec2 GetFramebufferSize() const;
     bool GLWindowShouldClose() const;
     void MakeContextCurrent();

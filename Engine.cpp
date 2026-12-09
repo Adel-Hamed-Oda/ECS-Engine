@@ -4,6 +4,7 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <iostream>
 #include <unordered_set>
 #include <vector>
@@ -110,6 +111,7 @@ void Engine::UpdateScenes() {
 
     for (Scene* scene : scenesToUpdate) {
         if (!active) break;
+        if (!windows.empty() && Window::GetOpenWindows().empty()) break;
         if (scene->GetState() == SceneState::Unloaded) {
             scene->Load();
             if (!active) break;
@@ -127,6 +129,10 @@ void Engine::RenderWindows() {
 
     for (Window* win : windows) {
         if (!active) break;
+        const auto& liveWindows = Window::GetAllWindows();
+        if (std::find(liveWindows.begin(), liveWindows.end(), win) == liveWindows.end()) {
+            continue;
+        }
         if (!win || !win->IsOpen()) continue;
 
         glm::ivec2 fbSize = win->GetFramebufferSize();
@@ -168,26 +174,22 @@ void Engine::MainLoop() {
         glfwPollEvents();
 
         // Close any individual windows that requested to close
-        std::vector<Window*> currentWindows = Window::GetAllWindows();
-        for (Window* win : currentWindows) {
-            if (!active) break;
-            if (win && win->GLWindowShouldClose()) {
-                win->Close();
+        auto closeRequestedWindows = [&]() {
+            std::vector<Window*> currentWindows = Window::GetAllWindows();
+            for (Window* win : currentWindows) {
+                if (!active) break;
+                const auto& liveWindows = Window::GetAllWindows();
+                if (std::find(liveWindows.begin(), liveWindows.end(), win) == liveWindows.end()) {
+                    continue;
+                }
+                if (win && win->GLWindowShouldClose()) {
+                    win->Close();
+                }
             }
-        }
+        };
 
-        if (!active) break;
-
-        // Exit main loop when no open windows remain
-        bool anyWindowOpen = false;
-        for (Window* win : Window::GetAllWindows()) {
-            if (win && win->IsOpen()) {
-                anyWindowOpen = true;
-                break;
-            }
-        }
-
-        if (!anyWindowOpen) {
+        closeRequestedWindows();
+        if (!active || Window::GetOpenWindows().empty()) {
             break;
         }
 
@@ -203,7 +205,11 @@ void Engine::MainLoop() {
 
         UpdateScenes();
 
-        if (!active) break;
+        // Process any deferred RequestClose() / direct Close() calls triggered during scene updates
+        closeRequestedWindows();
+        if (!active || Window::GetOpenWindows().empty()) {
+            break;
+        }
 
         RenderWindows();
     }

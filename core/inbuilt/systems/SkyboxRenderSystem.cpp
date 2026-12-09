@@ -27,6 +27,11 @@ void SkyboxRenderSystem::ShutdownResources() {
     g_skyboxMaterial.reset();
 }
 
+void SkyboxRenderSystem::DestroyWindowResources(void* glfwWindow) {
+    if (!glfwWindow) return;
+    g_skyboxRenderers.erase(static_cast<GLFWwindow*>(glfwWindow));
+}
+
 void SkyboxRenderSystem::apply(Registry&) {
     RenderPassContext& ctx = Renderer::GetRenderContext();
     ctx.activeFog = Fog(glm::vec3(0.0f), 0.0f, false);

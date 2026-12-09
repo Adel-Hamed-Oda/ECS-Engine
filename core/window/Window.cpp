@@ -31,6 +31,48 @@ Window* Window::Get(int id) {
     return nullptr;
 }
 
+Window* Window::Get(const std::string& title) {
+    for (Window* win : AllWindows) {
+        if (win && win->IsOpen() && win->GetTitle() == title) return win;
+    }
+    return nullptr;
+}
+
+std::vector<Window*> Window::GetOpenWindows() {
+    std::vector<Window*> result;
+    for (Window* win : AllWindows) {
+        if (win && win->IsOpen()) {
+            result.push_back(win);
+        }
+    }
+    return result;
+}
+
+bool Window::Close(int id) {
+    if (Window* win = Get(id)) {
+        win->Close();
+        return true;
+    }
+    return false;
+}
+
+bool Window::Close(const std::string& title) {
+    if (Window* win = Get(title)) {
+        win->Close();
+        return true;
+    }
+    return false;
+}
+
+void Window::CloseAll() {
+    std::vector<Window*> snapshot = AllWindows;
+    for (Window* win : snapshot) {
+        if (std::find(AllWindows.begin(), AllWindows.end(), win) != AllWindows.end() && win && win->IsOpen()) {
+            win->Close();
+        }
+    }
+}
+
 const std::vector<Window*>& Window::GetAllWindows() {
     return AllWindows;
 }
@@ -107,6 +149,8 @@ Window::~Window() {
 void Window::Close() {
     if (!m_window) return;
 
+    const bool wasDebug = m_isDebugWindow;
+
     auto it = std::remove(AllWindows.begin(), AllWindows.end(), this);
     AllWindows.erase(it, AllWindows.end());
 
@@ -115,10 +159,25 @@ void Window::Close() {
 
     onWindowClose.Invoke();
 
-    if (glfwGetCurrentContext() == windowToDestroy) {
+    if (windowToDestroy) {
+        if (glfwGetCurrentContext() != windowToDestroy) {
+            glfwMakeContextCurrent(windowToDestroy);
+        }
+        Renderer::CleanupWindowResources(windowToDestroy);
         glfwMakeContextCurrent(nullptr);
+        glfwDestroyWindow(windowToDestroy);
     }
-    glfwDestroyWindow(windowToDestroy);
+
+    // If the last non-debug window just closed, close any leftover debug overlay windows cleanly
+    if (!wasDebug && GetPrimaryWindow() == nullptr) {
+        std::vector<Window*> remaining = AllWindows;
+        for (Window* win : remaining) {
+            if (std::find(AllWindows.begin(), AllWindows.end(), win) != AllWindows.end() &&
+                win && win->m_isDebugWindow && win->IsOpen()) {
+                win->Close();
+            }
+        }
+    }
 
     if (Window* primary = GetPrimaryWindow()) {
         if (primary->m_window) {
@@ -129,8 +188,28 @@ void Window::Close() {
     }
 }
 
+void Window::RequestClose() {
+    if (m_window) {
+        glfwSetWindowShouldClose(m_window, GLFW_TRUE);
+    }
+}
+
+void Window::CancelClose() {
+    if (m_window) {
+        glfwSetWindowShouldClose(m_window, GLFW_FALSE);
+    }
+}
+
+bool Window::ShouldClose() const {
+    return !m_window || glfwWindowShouldClose(m_window) != 0;
+}
+
 bool Window::IsOpen() const {
     return m_window != nullptr;
+}
+
+bool Window::IsDebugWindow() const {
+    return m_isDebugWindow;
 }
 
 int Window::GetId() const {

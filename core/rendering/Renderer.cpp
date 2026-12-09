@@ -41,6 +41,12 @@ void Renderer::ShutdownRendering()
     ShadowMapSystem::ShutdownResources();
 }
 
+void Renderer::CleanupWindowResources(void* glfwWindow)
+{
+    SkyboxRenderSystem::DestroyWindowResources(glfwWindow);
+    ShadowMapSystem::DestroyWindowResources(glfwWindow);
+}
+
 void Renderer::BeginRenderPass(
     Scene* scene,
     int viewportWidth,

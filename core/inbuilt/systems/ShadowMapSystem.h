@@ -14,6 +14,7 @@ public:
     static void BindShadowMaps();
     static void UnbindShadowMaps();
     static void ShutdownResources();
+    static void DestroyWindowResources(void* glfwWindow);
 
     static int GetShadowMapIndex(const LightSource* lightSource);
     static float GetShadowFarPlane(const LightSource* lightSource = nullptr);

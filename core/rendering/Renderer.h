@@ -35,6 +35,7 @@ public:
 
     static void SetupRendering();
     static void ShutdownRendering();
+    static void CleanupWindowResources(void* glfwWindow);
 
     static void BeginRenderPass(
         Scene* scene,
