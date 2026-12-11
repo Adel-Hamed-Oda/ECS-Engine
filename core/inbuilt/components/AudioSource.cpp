@@ -131,6 +131,7 @@ void AudioSource::Play() {
     if (!EnsureLoaded()) return;
 
     ma_sound_set_volume(&m_impl->sound, std::max(0.0f, volume));
+    ma_sound_set_pitch(&m_impl->sound, std::clamp(pitch, 0.1f, 4.0f));
     ma_sound_set_looping(&m_impl->sound, loop ? MA_TRUE : MA_FALSE);
     ma_sound_stop(&m_impl->sound);
     if (!m_impl->hasPendingSeek) {
@@ -153,6 +154,7 @@ void AudioSource::Resume() {
     if (!m_impl || !m_impl->loaded || !s_engineInitialized || !isPaused) return;
 
     ma_sound_set_volume(&m_impl->sound, std::max(0.0f, volume));
+    ma_sound_set_pitch(&m_impl->sound, std::clamp(pitch, 0.1f, 4.0f));
     ma_sound_set_looping(&m_impl->sound, loop ? MA_TRUE : MA_FALSE);
     ma_sound_start(&m_impl->sound);
     isPaused = false;
@@ -175,6 +177,17 @@ void AudioSource::SetVolume(float newVolume) {
     volume = std::clamp(newVolume, 0.0f, 1.0f);
     if (m_impl && m_impl->loaded && s_engineInitialized) {
         ma_sound_set_volume(&m_impl->sound, volume);
+    }
+}
+
+float AudioSource::GetPitch() const {
+    return pitch;
+}
+
+void AudioSource::SetPitch(float newPitch) {
+    pitch = std::clamp(newPitch, 0.1f, 4.0f);
+    if (m_impl && m_impl->loaded && s_engineInitialized) {
+        ma_sound_set_pitch(&m_impl->sound, pitch);
     }
 }
 

@@ -38,6 +38,9 @@ public:
     float GetVolume() const;
     void SetVolume(float newVolume);
 
+    float GetPitch() const;
+    void SetPitch(float newPitch);
+
     float GetLength() const;
     float GetTimePercentage() const;
     void SetTimePercentage(float percentage);
@@ -47,6 +50,7 @@ private:
     std::unique_ptr<Impl> m_impl;
 
     float volume = 1.0f;
+    float pitch = 1.0f;
     bool isPaused = false;
 
     static bool InitEngine();
