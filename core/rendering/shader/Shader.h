@@ -35,6 +35,7 @@ public:
     void setVec3(const std::string& uniformName, const glm::vec3& value) const;
     void setVec4(const std::string& uniformName, const glm::vec4& value) const;
     void setMat4(const std::string& uniformName, const glm::mat4& value) const;
+    void setMat4Array(const std::string& uniformName, const glm::mat4* matrices, int count) const;
 
 private:
     void InitFromSource(const std::string& vertexCode, const std::string& fragmentCode);

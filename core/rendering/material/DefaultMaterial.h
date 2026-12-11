@@ -86,6 +86,15 @@ public:
 		shader->setFloat("material.specularStrength", specularStrength);
 		shader->setFloat("material.shininess", shininess);
 		shader->setBool("material.receive_shadows", receive_shadows);
+
+		const std::vector<glm::mat4>* bones = Renderer::GetActiveBoneMatrices();
+		const bool hasSkinning = (bones != nullptr && !bones->empty());
+		shader->setBool("useSkinning", hasSkinning);
+		if (hasSkinning)
+		{
+			const int boneCount = static_cast<int>(std::min<std::size_t>(bones->size(), 128));
+			shader->setMat4Array("boneMatrices", bones->data(), boneCount);
+		}
 	}
 
 	static std::shared_ptr<Shader> GetDefaultShader()
@@ -167,9 +176,13 @@ private:
 		layout (location = 2) in vec4 aColor;
 		layout (location = 3) in vec2 aUV;
 		layout (location = 4) in vec3 aTangent;
+		layout (location = 5) in ivec4 aBoneIDs;
+		layout (location = 6) in vec4 aBoneWeights;
 
 		uniform mat4 model;
 		uniform mat4 viewproj;
+		uniform bool useSkinning;
+		uniform mat4 boneMatrices[128];
 
 		out vec3 FragPos;
 		out vec3 Normal;
@@ -178,11 +191,34 @@ private:
 		out vec3 Tangent;
 
 		void main() {
-			vec4 worldPos = model * vec4(aPos, 1.0);
+			vec4 localPos = vec4(aPos, 1.0);
+			vec3 localNormal = aNormal;
+			vec3 localTangent = aTangent;
+
+			if (useSkinning) {
+				mat4 skinMat = mat4(0.0);
+				float totalW = 0.0;
+				for (int i = 0; i < 4; ++i) {
+					int id = aBoneIDs[i];
+					float w = aBoneWeights[i];
+					if (id >= 0 && id < 128 && w > 0.0) {
+						skinMat += boneMatrices[id] * w;
+						totalW += w;
+					}
+				}
+				if (totalW > 0.0001) {
+					localPos = skinMat * localPos;
+					mat3 skinMat3 = mat3(skinMat);
+					localNormal = skinMat3 * localNormal;
+					localTangent = skinMat3 * localTangent;
+				}
+			}
+
+			vec4 worldPos = model * localPos;
 			mat3 normalMatrix = mat3(transpose(inverse(model)));
 			FragPos = worldPos.xyz;
-			Normal = normalMatrix * aNormal;
-			Tangent = normalMatrix * aTangent;
+			Normal = normalMatrix * localNormal;
+			Tangent = normalMatrix * localTangent;
 			VertexColor = aColor;
 			TexCoord = aUV;
 			gl_Position = viewproj * worldPos;

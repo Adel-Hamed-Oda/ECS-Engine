@@ -109,6 +109,7 @@ void Renderer::EndRenderPass()
     }
     passContext.lights.clear();
     passContext.activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
+    passContext.activeBoneMatrices = nullptr;
     ShadowMapSystem::ClearFrameState();
 }
 
@@ -149,6 +150,16 @@ glm::mat4 Renderer::GetLightSpaceMatrix(const LightSource* lightSource)
 const Fog& Renderer::GetActiveFog()
 {
     return passContext.activeFog;
+}
+
+void Renderer::SetActiveBoneMatrices(const std::vector<glm::mat4>* matrices)
+{
+    passContext.activeBoneMatrices = matrices;
+}
+
+const std::vector<glm::mat4>* Renderer::GetActiveBoneMatrices()
+{
+    return passContext.activeBoneMatrices;
 }
 
 void Renderer::Enable2DState()

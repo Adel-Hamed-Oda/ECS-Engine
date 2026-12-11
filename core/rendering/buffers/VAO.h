@@ -48,5 +48,14 @@ public:
         unsigned char normalized = 0
     ) const;
 
+    void LinkAttribI(
+        const VBO& vbo,
+        unsigned int layout,
+        int numComponents,
+        unsigned int type,
+        int stride,
+        const void* offset = nullptr
+    ) const;
+
     void LinkEBO(const EBO& ebo) const;
 };

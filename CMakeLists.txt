@@ -41,6 +41,7 @@ add_library(Engine STATIC
     "core/inbuilt/components/BoxCollider3D.cpp"
     "core/inbuilt/components/SphereCollider3D.cpp"
     "core/inbuilt/systems/ButtonSystem.cpp"
+    "core/inbuilt/systems/AnimatorSystem.cpp"
     "core/inbuilt/systems/PhysicsSystem.cpp"
     "core/inbuilt/systems/Collider3DHandler.cpp"
     "core/inbuilt/systems/LightCollectionSystem.cpp"

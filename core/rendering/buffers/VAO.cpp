@@ -56,6 +56,29 @@ void VAO::LinkAttrib(
     VBO::Unbind();
 }
 
+void VAO::LinkAttribI(
+    const VBO& vbo,
+    unsigned int layout,
+    int numComponents,
+    unsigned int type,
+    int stride,
+    const void* offset
+) const {
+    if (ID == 0 || !vbo.IsValid() || !glad_glVertexAttribIPointer) return;
+
+    Bind();
+    vbo.Bind();
+    glVertexAttribIPointer(
+        static_cast<GLuint>(layout),
+        static_cast<GLint>(numComponents),
+        static_cast<GLenum>(type),
+        static_cast<GLsizei>(stride),
+        offset
+    );
+    glEnableVertexAttribArray(static_cast<GLuint>(layout));
+    VBO::Unbind();
+}
+
 void VAO::LinkEBO(const EBO& ebo) const {
     if (ID == 0 || !ebo.IsValid()) return;
 

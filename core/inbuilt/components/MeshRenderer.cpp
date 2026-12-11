@@ -2,6 +2,7 @@
 
 #include <glad/gl.h>
 #include "core/inbuilt/components/Transform.h"
+#include "core/rendering/Renderer.h"
 
 void MeshRenderer::Draw(
     const Transform* transform,
@@ -18,10 +19,13 @@ void MeshRenderer::Draw(
 
     if (material)
     {
+        const bool useSkinned = mesh && mesh->HasSkinning() && boneMatrices && !boneMatrices->empty();
+        Renderer::SetActiveBoneMatrices(useSkinned ? boneMatrices.get() : nullptr);
         material->ApplyMaterial(transform, cameraTransform, viewProj, lights);
     }
 
     DrawGeometry();
+    Renderer::SetActiveBoneMatrices(nullptr);
 }
 
 void MeshRenderer::DrawGeometry() const
@@ -75,6 +79,15 @@ void MeshRenderer::InitializeBuffers() const
     tangentVBO = VBO(mesh->tangents);
     vao.LinkAttrib(tangentVBO, 4, 3, GL_FLOAT, sizeof(glm::vec3), nullptr);
 
+    if (mesh->HasSkinning())
+    {
+        boneIdVBO = VBO(mesh->boneIds);
+        vao.LinkAttribI(boneIdVBO, 5, 4, GL_INT, sizeof(glm::ivec4), nullptr);
+
+        boneWeightVBO = VBO(mesh->boneWeights);
+        vao.LinkAttrib(boneWeightVBO, 6, 4, GL_FLOAT, sizeof(glm::vec4), nullptr);
+    }
+
     // Unbind VAO before unbinding EBO so the VAO preserves its EBO binding
     VAO::Unbind();
     VBO::Unbind();
@@ -88,6 +101,8 @@ void MeshRenderer::CleanupBuffers() const
     colorVBO.Delete();
     uvVBO.Delete();
     tangentVBO.Delete();
+    boneIdVBO.Delete();
+    boneWeightVBO.Delete();
     posVBO.Delete();
     vao.Delete();
     indicesCount = 0;

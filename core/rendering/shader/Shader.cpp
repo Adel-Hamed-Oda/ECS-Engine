@@ -83,6 +83,14 @@ void Shader::setMat4(const std::string& uniformName, const glm::mat4& value) con
     }
 }
 
+void Shader::setMat4Array(const std::string& uniformName, const glm::mat4* matrices, int count) const {
+    if (!matrices || count <= 0) return;
+    GLint location = GetUniformLocation(uniformName);
+    if (location != -1) {
+        glUniformMatrix4fv(location, count, GL_FALSE, glm::value_ptr(matrices[0]));
+    }
+}
+
 void Shader::InitFromSource(const std::string& vertexCode, const std::string& fragmentCode) {
     ID = BuildProgram(vertexCode, fragmentCode);
     if (!IsValid()) {

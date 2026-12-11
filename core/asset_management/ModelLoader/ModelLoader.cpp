@@ -18,6 +18,74 @@ static glm::mat4 ai_to_glm_matrix(const aiMatrix4x4& from) {
     return to;
 }
 
+static void BuildSkeletonHierarchy(const aiNode* src, SkeletonNode& dst) {
+    dst.name = src->mName.C_Str();
+    dst.localTransform = ai_to_glm_matrix(src->mTransformation);
+    dst.children.resize(src->mNumChildren);
+    for (unsigned int i = 0; i < src->mNumChildren; ++i) {
+        BuildSkeletonHierarchy(src->mChildren[i], dst.children[i]);
+    }
+}
+
+static std::vector<std::shared_ptr<AnimationClip>> ExtractAnimations(const aiScene* scene) {
+    std::vector<std::shared_ptr<AnimationClip>> clips;
+    if (!scene || scene->mNumAnimations == 0) return clips;
+
+    clips.reserve(scene->mNumAnimations);
+    for (unsigned int a = 0; a < scene->mNumAnimations; ++a) {
+        const aiAnimation* aiAnim = scene->mAnimations[a];
+        auto clip = std::make_shared<AnimationClip>();
+        clip->name = aiAnim->mName.C_Str();
+        if (clip->name.empty()) {
+            clip->name = "Anim_" + std::to_string(a);
+        }
+        clip->durationTicks = static_cast<float>(aiAnim->mDuration);
+        clip->ticksPerSecond = (aiAnim->mTicksPerSecond > 0.0)
+            ? static_cast<float>(aiAnim->mTicksPerSecond)
+            : 25.0f;
+
+        for (unsigned int c = 0; c < aiAnim->mNumChannels; ++c) {
+            const aiNodeAnim* ch = aiAnim->mChannels[c];
+            BoneChannel channel;
+            channel.boneName = ch->mNodeName.C_Str();
+
+            channel.positions.reserve(ch->mNumPositionKeys);
+            for (unsigned int i = 0; i < ch->mNumPositionKeys; ++i) {
+                const auto& k = ch->mPositionKeys[i];
+                channel.positions.push_back({
+                    glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
+                    static_cast<float>(k.mTime)
+                });
+            }
+
+            channel.rotations.reserve(ch->mNumRotationKeys);
+            for (unsigned int i = 0; i < ch->mNumRotationKeys; ++i) {
+                const auto& k = ch->mRotationKeys[i];
+                channel.rotations.push_back({
+                    glm::quat(k.mValue.w, k.mValue.x, k.mValue.y, k.mValue.z),
+                    static_cast<float>(k.mTime)
+                });
+            }
+
+            channel.scales.reserve(ch->mNumScalingKeys);
+            for (unsigned int i = 0; i < ch->mNumScalingKeys; ++i) {
+                const auto& k = ch->mScalingKeys[i];
+                channel.scales.push_back({
+                    glm::vec3(k.mValue.x, k.mValue.y, k.mValue.z),
+                    static_cast<float>(k.mTime)
+                });
+            }
+
+            clip->channels[channel.boneName] = std::move(channel);
+        }
+
+        if (clip->IsValid()) {
+            clips.push_back(std::move(clip));
+        }
+    }
+    return clips;
+}
+
 static void ProcessNode(
     const aiNode* node,
     const glm::mat4& parentTransform,
@@ -102,11 +170,24 @@ bool ModelLoader::Load(const std::string& filepath, ModelData& outModel, ModelLo
         outModel.materials.push_back(LoadAssimpMaterial(scene, scene->mMaterials[m], outModel.directory, textureCache));
     }
 
-    // 2. Load all meshes
+    // 2. Load all meshes (and collect skeleton bones if rigged)
+    auto skeleton = std::make_shared<SkeletonData>();
+    if (scene->mRootNode) {
+        BuildSkeletonHierarchy(scene->mRootNode, skeleton->rootNode);
+        skeleton->globalInverseTransform = glm::inverse(skeleton->rootNode.localTransform);
+    }
+
     outModel.meshes.reserve(scene->mNumMeshes);
     for (unsigned int m = 0; m < scene->mNumMeshes; ++m) {
-        outModel.meshes.push_back(LoadAssimpMesh(scene->mMeshes[m]));
+        outModel.meshes.push_back(LoadAssimpMesh(scene->mMeshes[m], skeleton.get()));
     }
+
+    if (skeleton->IsValid()) {
+        outModel.skeleton = skeleton;
+    }
+
+    // Extract any embedded animations
+    outModel.animations = ExtractAnimations(scene);
 
     // 3. Process node hierarchy into parts
     if (scene->mRootNode) {
@@ -138,4 +219,15 @@ bool ModelLoader::Load(const std::string& filepath, ModelData& outModel, ModelLo
     }
 
     return outModel.IsValid();
+}
+
+std::vector<std::shared_ptr<AnimationClip>> ModelLoader::LoadAnimations(const std::string& filepath) {
+    Assimp::Importer importer;
+    const aiScene* scene = importer.ReadFile(filepath, aiProcess_Triangulate);
+    if (!scene || !scene->mRootNode) {
+        std::cerr << "ERROR::MODEL_LOADER::ANIMATION_LOAD_FAILED: " << importer.GetErrorString()
+                  << " (" << filepath << ")" << std::endl;
+        return {};
+    }
+    return ExtractAnimations(scene);
 }

@@ -17,6 +17,7 @@ struct MeshRenderer
 public:
     std::unique_ptr<Mesh> mesh;
     std::shared_ptr<WorldspaceMaterial> material;
+    std::shared_ptr<std::vector<glm::mat4>> boneMatrices;
 
     MeshRenderer(std::unique_ptr<Mesh> mesh, std::shared_ptr<WorldspaceMaterial> material = nullptr)
         : mesh(std::move(mesh)), material(std::move(material))
@@ -30,6 +31,7 @@ public:
     MeshRenderer(MeshRenderer&& other) noexcept
         : mesh(std::move(other.mesh)),
           material(std::move(other.material)),
+          boneMatrices(std::move(other.boneMatrices)),
           vao(std::move(other.vao)),
           posVBO(std::move(other.posVBO)),
           triangleEBO(std::move(other.triangleEBO)),
@@ -37,6 +39,8 @@ public:
           colorVBO(std::move(other.colorVBO)),
           uvVBO(std::move(other.uvVBO)),
           tangentVBO(std::move(other.tangentVBO)),
+          boneIdVBO(std::move(other.boneIdVBO)),
+          boneWeightVBO(std::move(other.boneWeightVBO)),
           indicesCount(other.indicesCount)
     {
         other.indicesCount = 0;
@@ -50,6 +54,7 @@ public:
 
             mesh = std::move(other.mesh);
             material = std::move(other.material);
+            boneMatrices = std::move(other.boneMatrices);
             vao = std::move(other.vao);
             posVBO = std::move(other.posVBO);
             triangleEBO = std::move(other.triangleEBO);
@@ -57,6 +62,8 @@ public:
             colorVBO = std::move(other.colorVBO);
             uvVBO = std::move(other.uvVBO);
             tangentVBO = std::move(other.tangentVBO);
+            boneIdVBO = std::move(other.boneIdVBO);
+            boneWeightVBO = std::move(other.boneWeightVBO);
             indicesCount = other.indicesCount;
 
             other.indicesCount = 0;
@@ -83,6 +90,8 @@ private:
     mutable VBO colorVBO;
     mutable VBO uvVBO;
     mutable VBO tangentVBO;
+    mutable VBO boneIdVBO;
+    mutable VBO boneWeightVBO;
 
     mutable size_t indicesCount = 0;
 

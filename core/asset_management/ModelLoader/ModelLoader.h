@@ -22,6 +22,7 @@ public:
     static std::vector<std::shared_ptr<Mesh>> LoadMeshes(const std::string& filepath, ModelLoaderFlags flags = ModelLoaderFlags::Default);
     static std::vector<std::shared_ptr<Texture>> LoadTextures(const std::string& filepath);
     static std::vector<std::shared_ptr<DefaultMaterial>> LoadMaterials(const std::string& filepath);
+    static std::vector<std::shared_ptr<AnimationClip>> LoadAnimations(const std::string& filepath);
 
 private:
     ModelLoader() = delete;
@@ -29,7 +30,7 @@ private:
     static std::string GetDirectory(const std::string& filepath);
     static std::string GetFilename(const std::string& filepath);
 
-    static std::shared_ptr<Mesh> LoadAssimpMesh(const aiMesh* aiM);
+    static std::shared_ptr<Mesh> LoadAssimpMesh(const aiMesh* aiM, SkeletonData* skeleton = nullptr);
 
     static std::shared_ptr<DefaultMaterial> LoadAssimpMaterial(
         const aiScene* scene,

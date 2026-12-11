@@ -23,6 +23,7 @@ struct RenderPassContext {
     glm::mat4 orthoProjection = glm::mat4(1.0f);
     std::vector<Light*> lights;
     Fog activeFog = Fog(glm::vec3(0.0f), 0.0f, false);
+    const std::vector<glm::mat4>* activeBoneMatrices = nullptr;
 };
 
 class Renderer
@@ -61,6 +62,8 @@ public:
     static float GetShadowFarPlane(const LightSource* lightSource = nullptr);
     static glm::mat4 GetLightSpaceMatrix(const LightSource* lightSource);
     static const Fog& GetActiveFog();
+    static void SetActiveBoneMatrices(const std::vector<glm::mat4>* matrices);
+    static const std::vector<glm::mat4>* GetActiveBoneMatrices();
 
 private:
     inline static void* ft = nullptr;
