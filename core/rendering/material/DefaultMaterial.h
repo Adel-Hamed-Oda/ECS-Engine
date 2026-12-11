@@ -30,6 +30,8 @@ public:
 
 	using WorldspaceMaterial::ApplyMaterial;
 
+	bool IsTransparent() const override { return baseColor.a < 0.999f; }
+
 	void ApplyMaterial(
 		const Transform* transform,
 		const Transform* cameraTransform,

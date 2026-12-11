@@ -54,12 +54,32 @@ glm::mat4 SafeLookAt(const glm::vec3& eye, const glm::vec3& target) {
 const std::string g_dirSpotShadowDepthVertShader = R"(
     #version 330 core
     layout (location = 0) in vec3 aPos;
+    layout (location = 5) in ivec4 aBoneIDs;
+    layout (location = 6) in vec4 aBoneWeights;
 
     uniform mat4 model;
     uniform mat4 lightSpaceMatrix;
+    uniform bool useSkinning;
+    uniform mat4 boneMatrices[128];
 
     void main() {
-        gl_Position = lightSpaceMatrix * model * vec4(aPos, 1.0);
+        vec4 localPos = vec4(aPos, 1.0);
+        if (useSkinning) {
+            mat4 skinMat = mat4(0.0);
+            float totalW = 0.0;
+            for (int i = 0; i < 4; ++i) {
+                int id = aBoneIDs[i];
+                float w = aBoneWeights[i];
+                if (id >= 0 && id < 128 && w > 0.0) {
+                    skinMat += boneMatrices[id] * w;
+                    totalW += w;
+                }
+            }
+            if (totalW > 0.0001) {
+                localPos = skinMat * localPos;
+            }
+        }
+        gl_Position = lightSpaceMatrix * model * localPos;
     }
 )";
 
@@ -71,14 +91,34 @@ const std::string g_dirSpotShadowDepthFragShader = R"(
 const std::string g_shadowDepthVertShader = R"(
     #version 330 core
     layout (location = 0) in vec3 aPos;
+    layout (location = 5) in ivec4 aBoneIDs;
+    layout (location = 6) in vec4 aBoneWeights;
 
     uniform mat4 model;
     uniform mat4 lightSpaceMatrix;
+    uniform bool useSkinning;
+    uniform mat4 boneMatrices[128];
 
     out vec3 FragPos;
 
     void main() {
-        vec4 worldPos = model * vec4(aPos, 1.0);
+        vec4 localPos = vec4(aPos, 1.0);
+        if (useSkinning) {
+            mat4 skinMat = mat4(0.0);
+            float totalW = 0.0;
+            for (int i = 0; i < 4; ++i) {
+                int id = aBoneIDs[i];
+                float w = aBoneWeights[i];
+                if (id >= 0 && id < 128 && w > 0.0) {
+                    skinMat += boneMatrices[id] * w;
+                    totalW += w;
+                }
+            }
+            if (totalW > 0.0001) {
+                localPos = skinMat * localPos;
+            }
+        }
+        vec4 worldPos = model * localPos;
         FragPos = worldPos.xyz;
         gl_Position = lightSpaceMatrix * worldPos;
     }
@@ -279,7 +319,21 @@ void ShadowMapSystem::apply(Registry& registry) {
             if (dynamic_cast<const UnlitMaterial*>(meshRenderer.material.get()) != nullptr) {
                 return;
             }
+            if (meshRenderer.material && meshRenderer.material->IsTransparent()) {
+                return;
+            }
             depthShader->setMat4("model", transform.GetModelMatrix());
+
+            const bool useSkinned = meshRenderer.mesh &&
+                meshRenderer.mesh->HasSkinning() &&
+                meshRenderer.boneMatrices &&
+                !meshRenderer.boneMatrices->empty();
+            depthShader->setBool("useSkinning", useSkinned);
+            if (useSkinned) {
+                const int boneCount = static_cast<int>(std::min<std::size_t>(meshRenderer.boneMatrices->size(), 128));
+                depthShader->setMat4Array("boneMatrices", meshRenderer.boneMatrices->data(), boneCount);
+            }
+
             meshRenderer.DrawGeometry();
         });
     };

@@ -26,6 +26,8 @@ public:
         const std::vector<Light*>& lights
     ) = 0;
 
+    virtual bool IsTransparent() const { return false; }
+
     void SendLightsToShader(const std::vector<Light*>& lights) const;
 
     bool SetupCoreUniforms(
