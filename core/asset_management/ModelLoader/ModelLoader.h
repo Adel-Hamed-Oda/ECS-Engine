@@ -14,6 +14,10 @@ struct aiMesh;
 
 class ModelLoader {
 public:
+    // true (default): pictures that are inside the model file (.glb) are flipped upside down when loaded.
+    // false: they are loaded as they are. (The Study sets this to false while it loads its models.)
+    inline static bool flipEmbeddedTextures = true;
+
     // Core loader: loads a 3D model/scene file and extracts meshes, textures, materials, and parts
     static ModelData Load(const std::string& filepath, ModelLoaderFlags flags = ModelLoaderFlags::Default);
     static bool Load(const std::string& filepath, ModelData& outModel, ModelLoaderFlags flags = ModelLoaderFlags::Default);
