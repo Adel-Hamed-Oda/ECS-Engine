@@ -46,7 +46,9 @@ std::shared_ptr<Texture> ModelLoader::LoadMaterialTexture(
             // Compressed buffer in memory (PNG, JPEG, etc.)
             int w = 0, h = 0, channels = 0;
             const unsigned char* bytes = reinterpret_cast<const unsigned char*>(embedded->pcData);
+            stbi_set_flip_vertically_on_load(true);
             unsigned char* data = stbi_load_from_memory(bytes, static_cast<int>(embedded->mWidth), &w, &h, &channels, 0);
+            stbi_set_flip_vertically_on_load(false);
             if (data) {
                 texture = Texture::CreateFromPixels(data, w, h, channels);
                 stbi_image_free(data);
@@ -55,12 +57,17 @@ std::shared_ptr<Texture> ModelLoader::LoadMaterialTexture(
             // Raw uncompressed ARGB8888 texels
             const int totalTexels = static_cast<int>(embedded->mWidth * embedded->mHeight);
             std::vector<unsigned char> rgba(totalTexels * 4);
-            for (int i = 0; i < totalTexels; ++i) {
-                const auto& texel = embedded->pcData[i];
-                rgba[i * 4 + 0] = texel.r;
-                rgba[i * 4 + 1] = texel.g;
-                rgba[i * 4 + 2] = texel.b;
-                rgba[i * 4 + 3] = texel.a;
+            const int width = static_cast<int>(embedded->mWidth);
+            const int height = static_cast<int>(embedded->mHeight);
+            for (int y = 0; y < height; ++y) {
+                for (int x = 0; x < width; ++x) {
+                    const auto& texel = embedded->pcData[(height - 1 - y) * width + x];
+                    const size_t pixel = static_cast<size_t>(y * width + x) * 4;
+                    rgba[pixel + 0] = texel.r;
+                    rgba[pixel + 1] = texel.g;
+                    rgba[pixel + 2] = texel.b;
+                    rgba[pixel + 3] = texel.a;
+                }
             }
             texture = Texture::CreateFromPixels(rgba.data(), embedded->mWidth, embedded->mHeight, 4);
         }
