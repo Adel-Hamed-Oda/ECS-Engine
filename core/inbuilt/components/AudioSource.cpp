@@ -12,6 +12,7 @@
 namespace {
     ma_engine s_audioEngine{};
     bool s_engineInitialized = false;
+    float s_masterVolume = 1.0f;
 }
 
 struct AudioSource::Impl {
@@ -55,7 +56,19 @@ bool AudioSource::InitEngine() {
     }
 
     s_engineInitialized = true;
+    ma_engine_set_volume(&s_audioEngine, s_masterVolume);   // miniaudio: the volume of the whole engine.
     return true;
+}
+
+void AudioSource::SetMasterVolume(float masterVolume) {
+    s_masterVolume = std::clamp(masterVolume, 0.0f, 1.0f);
+    if (s_engineInitialized) {
+        ma_engine_set_volume(&s_audioEngine, s_masterVolume);   // miniaudio: the volume of the whole engine.
+    }
+}
+
+float AudioSource::GetMasterVolume() {
+    return s_masterVolume;
 }
 
 void AudioSource::ShutdownEngine() {
