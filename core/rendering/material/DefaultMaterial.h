@@ -147,7 +147,7 @@ private:
 			);
 		}
 
-		const int maxLights = 16;
+		const int maxLights = 32;
 		const int lightCount = static_cast<int>(std::min(lights.size(), static_cast<std::size_t>(maxLights)));
 
 		for (int i = 0; i < lightCount; ++i)
@@ -274,7 +274,7 @@ private:
 
 		uniform vec3 viewingPosition;
 		uniform int numLights;
-		uniform Light lights[16];
+		uniform Light lights[32];
 		uniform Material material;
 		uniform Fog fog;
 		uniform samplerCube shadowMaps[4];
@@ -383,7 +383,7 @@ private:
 			vec3 viewDir = normalize(viewingPosition - FragPos);
 			vec3 lighting = material.ambient * albedo.rgb;
 
-			int count = min(numLights, 16);
+			int count = min(numLights, 32);
 			for (int i = 0; i < count; ++i) {
 				vec3 lightDir;
 				float attenuation = 1.0;

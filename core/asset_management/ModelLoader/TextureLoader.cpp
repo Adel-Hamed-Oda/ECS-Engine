@@ -46,7 +46,7 @@ std::shared_ptr<Texture> ModelLoader::LoadMaterialTexture(
             // Compressed buffer in memory (PNG, JPEG, etc.)
             int w = 0, h = 0, channels = 0;
             const unsigned char* bytes = reinterpret_cast<const unsigned char*>(embedded->pcData);
-            stbi_set_flip_vertically_on_load(true);
+            stbi_set_flip_vertically_on_load(flipEmbeddedTextures);
             unsigned char* data = stbi_load_from_memory(bytes, static_cast<int>(embedded->mWidth), &w, &h, &channels, 0);
             stbi_set_flip_vertically_on_load(false);
             if (data) {
@@ -61,7 +61,8 @@ std::shared_ptr<Texture> ModelLoader::LoadMaterialTexture(
             const int height = static_cast<int>(embedded->mHeight);
             for (int y = 0; y < height; ++y) {
                 for (int x = 0; x < width; ++x) {
-                    const auto& texel = embedded->pcData[(height - 1 - y) * width + x];
+                    const int sourceRow = flipEmbeddedTextures ? (height - 1 - y) : y;
+                    const auto& texel = embedded->pcData[sourceRow * width + x];
                     const size_t pixel = static_cast<size_t>(y * width + x) * 4;
                     rgba[pixel + 0] = texel.r;
                     rgba[pixel + 1] = texel.g;
