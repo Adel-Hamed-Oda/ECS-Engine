@@ -55,5 +55,13 @@ private:
 
     static bool InitEngine();
     static void ShutdownEngine();
+
+public:
+    // The volume of everything that is played (0 = silent, 1 = normal). It multiplies the volume of every AudioSource.
+    // It can be called before any sound is loaded: the value is kept and used when the audio engine starts.
+    static void SetMasterVolume(float masterVolume);
+    static float GetMasterVolume();
+
+private:
     bool EnsureLoaded() const;
 };
