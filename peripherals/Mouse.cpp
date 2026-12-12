@@ -13,6 +13,12 @@ void Mouse::SetCursorVisibility(bool visible) {
     glfwSetInputMode(glfwGetCurrentContext(), GLFW_CURSOR, visible ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
 }
 
+bool Mouse::IsCursorVisible() {
+    if (!glfwGetCurrentContext()) return true;
+    const int mode = glfwGetInputMode(glfwGetCurrentContext(), GLFW_CURSOR);
+    return mode != GLFW_CURSOR_DISABLED && mode != GLFW_CURSOR_HIDDEN;
+}
+
 glm::vec2 Mouse::GetPosition() {
     if (!glfwGetCurrentContext()) return glm::vec2(0.0f);
     double xpos = 0.0, ypos = 0.0;

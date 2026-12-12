@@ -17,6 +17,7 @@ class Mouse {
 public:
     static void SetPosition(float x, float y);
     static void SetCursorVisibility(bool visible);
+    static bool IsCursorVisible();
     static glm::vec2 GetPosition();
     static glm::vec2 GetDelta();
     static bool IsPressed(MouseButton button);
