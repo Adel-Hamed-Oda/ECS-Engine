@@ -12,6 +12,11 @@ public:
     float farPlane = 1000.0f;
     Texture* skybox_texture = nullptr;
 
+    // Orthographic mode (no perspective: far things are not smaller). Off by default.
+    // orthoHeight = how many world units are visible from the bottom to the top of the screen.
+    bool orthographic = false;
+    float orthoHeight = 10.0f;
+
     Camera(
         float fov = 45.0f,
         float nearPlane = 0.1f,
@@ -34,6 +39,12 @@ public:
 
     glm::mat4 GetProjectionMatrix(float aspectRatio) const
     {
+        if (orthographic)
+        {
+            float halfHeight = orthoHeight * 0.5f;
+            float halfWidth = halfHeight * aspectRatio;
+            return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, nearPlane, farPlane);
+        }
         return glm::perspective(glm::radians(fov), aspectRatio, nearPlane, farPlane);
     }
 
